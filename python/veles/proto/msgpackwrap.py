@@ -26,13 +26,26 @@ EXT_NODE_ID = 0
 EXT_BINDATA = 1
 EXT_BIGINT = 2
 
+# Qt 5 reads the whole file into a QByteArray, then sends it as one binary
+# value in a transaction. Keep a finite buffer at that signed 32-bit scale.
+# Leave the unrelated text and collection limits at msgpack's defaults.
+MAX_BINARY_SIZE = (1 << 31) - 1
+DEFAULT_BUFFER_SIZE = 100 * 1024 * 1024
+
 
 class MsgpackWrapper(pep487.NewObject):
     def __init__(self):
         self.packer = msgpack.Packer(
             use_bin_type=True, default=MsgpackWrapper.pack_obj)
         self.unpacker = msgpack.Unpacker(
-            raw=False, ext_hook=MsgpackWrapper.load_obj)
+            raw=False, ext_hook=MsgpackWrapper.load_obj,
+            max_buffer_size=MAX_BINARY_SIZE,
+            max_str_len=DEFAULT_BUFFER_SIZE,
+            max_array_len=DEFAULT_BUFFER_SIZE,
+            max_map_len=DEFAULT_BUFFER_SIZE // 2,
+            # fields.Any values in protocol v1 and stored SQLite records
+            # can contain nested maps with e.g. integer keys.
+            strict_map_key=False)
 
     @classmethod
     def pack_obj(cls, obj):

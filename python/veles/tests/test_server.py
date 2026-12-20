@@ -59,8 +59,11 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         _, url = await self.start('veles')
         transport, conn = await self.connect(url)
         data = bytes(range(256)) * 257
-        node, created = conn.create(parent=NodeID.root_id, bindata={'data': data})
+        metadata = {'nested': {1: 'value', '1': b'bytes'}}
+        node, created = conn.create(parent=NodeID.root_id, bindata={'data': data},
+                                    data={'metadata': metadata})
         await asyncio.wait_for(created, 5)
+        self.assertEqual(await asyncio.wait_for(node.get_data('metadata'), 5), metadata)
         self.assertEqual(await asyncio.wait_for(
             node.get_bindata('data', 253, 65539), 5), data[253:65539])
         transport.close()

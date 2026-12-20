@@ -13,9 +13,20 @@ def smoke_test(executable):
     with tempfile.TemporaryDirectory(prefix='veles desktop ') as folder:
         root = Path(folder)
         sample = root / 'sample data.bin'
-        # Cross a SQLite page boundary, including every possible byte.
-        content = bytes(range(256)) * 257
-        sample.write_bytes(content)
+        # A single desktop transaction must cross msgpack's default 100 MiB
+        # limit. Include a final partial 64 KiB page and check it separately.
+        page_size = 64 * 1024
+        full_pages = 100 * 1024 * 1024 // page_size
+        pattern = bytes(range(256)) * 256
+
+        def page(index):
+            return index.to_bytes(4, 'little') + pattern[4:]
+
+        tail = b'Veles end of file'
+        with sample.open('wb') as output:
+            for index in range(full_pages):
+                output.write(page(index))
+            output.write(tail)
         env = dict(os.environ, XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder,
                    XDG_CACHE_HOME=folder, VELES_PYTHON=sys.executable,
                    VELES_LOG_TO_STDERR='1')
@@ -39,7 +50,7 @@ def smoke_test(executable):
         proc = subprocess.Popen([executable, sample], env=env, stdin=subprocess.DEVNULL,
                                 start_new_session=not windows, cwd=root)
         try:
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + 90
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
                     raise RuntimeError(f'Veles exited early ({proc.returncode})')
@@ -47,19 +58,27 @@ def smoke_test(executable):
                     db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
                     try:
                         pages = db.execute(
-                            "SELECT data FROM node_bindata WHERE name='data' "
-                            "ORDER BY page").fetchall()
+                            "SELECT page, data FROM node_bindata WHERE name='data' "
+                            "ORDER BY page")
+                        count = 0
+                        for index, data in pages:
+                            expected = page(index) if index < full_pages else tail
+                            if index != count or data != expected:
+                                raise AssertionError(f'Unexpected content at page {index}')
+                            count += 1
                     except sqlite3.OperationalError:
                         continue  # SQLite may still be creating the schema.
                     finally:
                         db.close()
-                    if pages:
-                        assert b''.join(row[0] for row in pages) == content
-                        assert (path.parent / 'veles.cert').is_file()
+                    if count:
+                        if count != full_pages + 1:
+                            raise AssertionError(f'Incomplete import of {count} pages')
+                        if not (path.parent / 'veles.cert').is_file():
+                            raise AssertionError('Missing local TLS certificate')
                         time.sleep(1)
                         if proc.poll() is not None:
                             raise RuntimeError('Veles exited after importing')
-                        print(f'Veles imported {len(content)} bytes over local TLS')
+                        print(f'Veles imported {sample.stat().st_size} bytes over local TLS')
                         return
                 time.sleep(0.2)
             files = [p.name for p in data_dir.rglob('veles.*')]

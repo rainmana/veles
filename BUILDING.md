@@ -94,6 +94,13 @@ The server tests also check that a TLS identity survives a restart, a wrong
 certificate pin fails and reads span the 64 KiB binary data pages in schema
 version 2. Use these as initial compatibility checks before porting the UI.
 
+Desktop CI imports 100 MiB plus a partial page over TLS. The legacy client
+still sends a whole file in one transaction, so allow for several in-memory
+copies. The Python decoder caps buffered data at 2 GiB minus one byte.
+Actual file limits also depend on Qt, message overhead and available memory.
+Keep the service on trusted loopback connections. Protocol v1 allows maps
+with non-string keys in arbitrary metadata.
+
 ## Troubleshooting
 
 - **Server won't start** — Check the log, the selected interpreter and port

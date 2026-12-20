@@ -446,11 +446,11 @@ class DbBackend:
                 WHERE id = ? AND name = ? AND page BETWEEN ? AND ?
             """, (raw_id, key, page_first, page_end - 1))
 
-        # Write new pages.
+        # Stream pages to SQLite instead of keeping a second file-sized copy.
         c.executemany("""
             INSERT INTO node_bindata (id, name, page, data)
             VALUES (?, ?, ?, ?)
-        """, [
+        """, (
             (
                 raw_id, key, page,
                 buffer(data[
@@ -458,7 +458,7 @@ class DbBackend:
                     (page - page_first + 1) * DB_BINDATA_PAGE_SIZE
                 ])
             ) for page in six.moves.range(page_first, page_end)
-        ])
+        ))
 
         # We're done here.
         if commit:
