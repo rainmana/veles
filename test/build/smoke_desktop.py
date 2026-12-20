@@ -1,4 +1,4 @@
-"""Open a file through the Linux GUI, then check the bytes in its new database."""
+"""Open a file through the GUI, then check the bytes in its new database."""
 import os
 from pathlib import Path
 import signal
@@ -18,14 +18,24 @@ def smoke_test(executable):
         sample.write_bytes(content)
         env = dict(os.environ, XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder,
                    XDG_CACHE_HOME=folder, VELES_PYTHON=sys.executable)
+        windows = sys.platform == 'win32'
+        data_dir = root
+        if windows:
+            # Qt uses native settings and AppLocalDataLocation on Windows.
+            data_dir = Path(env['LOCALAPPDATA']) / 'CodiSec' / 'Veles'
+            if env.get('RUNNER_ENVIRONMENT') != 'github-hosted' or data_dir.exists():
+                raise RuntimeError('Windows smoke test requires a fresh hosted runner')
+            env.pop('VELES_PYTHON')
+            env.pop('QT_PLUGIN_PATH', None)
+            env['PATH'] = str(Path(env['SystemRoot']) / 'System32')
         proc = subprocess.Popen([executable, sample], env=env,
-                                start_new_session=True, cwd=root)
+                                start_new_session=not windows, cwd=root)
         try:
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
                     raise RuntimeError(f'Veles exited early ({proc.returncode})')
-                for path in root.rglob('veles.vdb'):
+                for path in data_dir.rglob('veles.vdb'):
                     db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
                     try:
                         pages = db.execute(
@@ -46,11 +56,14 @@ def smoke_test(executable):
                 time.sleep(0.2)
             raise TimeoutError('No file data reached the Veles database')
         finally:
-            # Clean up the test's private process group, including srv.py.
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            if windows:
+                if proc.poll() is None:
+                    subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'])
+            else:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
             proc.wait(timeout=5)
 
 

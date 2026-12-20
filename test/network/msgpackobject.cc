@@ -228,6 +228,8 @@ TEST(MsgpackObject, SimpleMsgpackConversion) {
 
   MsgpackObject dbl(5.0);
   pack_unpack_check(dbl, "double");
+  MsgpackObject fraction(-5.25);
+  pack_unpack_check(fraction, "fractional double");
 
   MsgpackObject str("FOOBAR");
   pack_unpack_check(str, "string");
@@ -280,7 +282,8 @@ TEST(MsgpackObject, TestUnpack) {
   EXPECT_EQ(unp_obj->getBool(), true);
 
   sbuf.clear();
-  packer.pack(5.0);
+  // Reference float64 from Python msgpack.packb(5.0).
+  sbuf.write("\xcb\x40\x14\x00\x00\x00\x00\x00\x00", 9);
   oh = msgpack::unpack(sbuf.data(), sbuf.size());
   mo = oh.get();
   unp_obj = std::make_shared<MsgpackObject>(mo);

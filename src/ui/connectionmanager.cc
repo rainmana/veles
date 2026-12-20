@@ -201,7 +201,10 @@ void ConnectionManager::startLocalServer() {
   QString python_interpreter_executable = qEnvironmentVariable("VELES_PYTHON");
   if (python_interpreter_executable.isEmpty()) {
 #ifdef Q_OS_WIN
-    python_interpreter_executable = "python.exe";
+    const auto embedded = qApp->applicationDirPath() + "/runtime/python.exe";
+    python_interpreter_executable = QFileInfo(embedded).isFile()
+                                        ? embedded
+                                        : QStringLiteral("python.exe");
 #else
     python_interpreter_executable = "python3";
 #endif

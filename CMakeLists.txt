@@ -24,8 +24,7 @@ endif()
 
 # Compiler flags
 if(MINGW)
-  # MinGW is not supported because of C++14 problems (and many others).
-  message(FATAL_ERROR "MinGW is not supported, use MSVC on Windows")
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wa,-mbig-obj>)
 endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -318,8 +317,8 @@ add_library(veles_base
 
 # Exe: Main executable
 add_executable(main_exe
-    ${SRC_DIR}/ui/main.cc
     ${GUI_TYPE}
+    ${SRC_DIR}/ui/main.cc
     ${RESOURCES}
     ${ICONS}
     ${VISUALIZATION_SHADERS}
@@ -327,6 +326,10 @@ add_executable(main_exe
 
 target_include_directories(veles_base SYSTEM PUBLIC "${MSGPACK_INCLUDE_PATH}")
 target_compile_definitions(veles_base PUBLIC MSGPACK_NO_BOOST)
+target_precompile_headers(veles_base PRIVATE <msgpack.hpp>)
+if(WIN32)
+  target_include_directories(main_exe PRIVATE "${CMAKE_SOURCE_DIR}/resources/icons")
+endif()
 target_link_libraries(veles_base PUBLIC Qt5::Widgets Qt5::Network ZLIB::ZLIB Threads::Threads)
 target_link_libraries(main_exe PRIVATE veles_base)
 set_target_properties(main_exe PROPERTIES OUTPUT_NAME "veles")
@@ -520,23 +523,18 @@ endif()
 
 # Windows
 if(WIN32)
-  set_target_properties(main_exe PROPERTIES WIN32 TRUE)
-  # Run winddeployqt if it can be found
-  find_program(WINDEPLOYQT_EXECUTABLE NAMES windeployqt HINTS ${QTDIR} ENV QT PATH_SUFFIXES bin)
-  add_custom_command(
-      TARGET main_exe POST_BUILD
-      COMMENT "Ensuring Qt dependencies"
-      COMMAND ${WINDEPLOYQT_EXECUTABLE} ${WINDEPLOYQT_ARGS} $<TARGET_FILE:main_exe>
-  )
-  # Copy winddeployqt output to the directory with the main UI binary.
-  install(DIRECTORY ${WIN_DEPLOY_DIR} DESTINATION ${WINDOWS_APPLICATION_OUT_DIRECTORY} COMPONENT "application")
-  add_custom_command(
-      TARGET main_exe POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_directory "${WIN_DEPLOY_DIR}" "${WINDOWS_APPLICATION_OUT_DIRECTORY}"
-  )
-
+  if(MSVC)
+    find_program(WINDEPLOYQT_EXECUTABLE NAMES windeployqt HINTS ${QTDIR} ENV QT PATH_SUFFIXES bin)
+    if(WINDEPLOYQT_EXECUTABLE)
+      add_custom_command(TARGET main_exe POST_BUILD
+          COMMAND "${WINDEPLOYQT_EXECUTABLE}" --no-translations --compiler-runtime
+                  --dir "${WIN_DEPLOY_DIR}" "$<TARGET_FILE:main_exe>"
+          COMMAND ${CMAKE_COMMAND} -E copy_directory "${WIN_DEPLOY_DIR}" "$<TARGET_FILE_DIR:main_exe>"
+          VERBATIM)
+      install(DIRECTORY "${WIN_DEPLOY_DIR}" DESTINATION "${WINDOWS_APPLICATION_OUT_DIRECTORY}" COMPONENT application)
+    endif()
+  endif()
   install(TARGETS main_exe RUNTIME DESTINATION ${WINDOWS_APPLICATION_OUT_DIRECTORY} COMPONENT "application")
-  set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "ExecWait '\\\"$INSTDIR\\\\${WINDOWS_APPLICATION_OUT_DIRECTORY}\\\\${VCREDIST_BINARY}\\\" /install /passive'")
   set(CPACK_NSIS_EXECUTABLES_DIRECTORY ${WINDOWS_APPLICATION_OUT_DIRECTORY})
   set(CPACK_NSIS_MUI_FINISHPAGE_RUN "veles")
   set(CPACK_NSIS_INSTALLED_ICON_NAME "${WINDOWS_APPLICATION_OUT_DIRECTORY}/veles.exe")

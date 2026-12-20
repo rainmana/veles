@@ -17,6 +17,9 @@
 #pragma once
 
 #include <msgpack.hpp>
+#include <QtEndian>
+#include <cstring>
+#include <limits>
 
 #include "data/bindata.h"
 #include "data/nodeid.h"
@@ -158,9 +161,18 @@ class MsgpackObject {
       case ObjectType::SIGNED_INTEGER:
         pk.pack_int64(value.sint);
         break;
-      case ObjectType::DOUBLE:
-        pk.pack_double(value.dbl);
+      case ObjectType::DOUBLE: {
+        // msgpack-cxx 6 can turn 5.0 into an integer. Veles schemas
+        // distinguish these types, so emit a complete float64 record.
+        static_assert(sizeof(double) == sizeof(quint64) &&
+                      std::numeric_limits<double>::is_iec559);
+        quint64 bits;
+        std::memcpy(&bits, &value.dbl, sizeof(bits));
+        char wire[9] = {static_cast<char>(0xcb)};
+        qToBigEndian(bits, wire + 1);
+        pk.pack_bin_body(wire, sizeof(wire));  // raw bytes, no bin header
         break;
+      }
       case ObjectType::STR:
         pk.pack_str(static_cast<uint32_t>(value.str->size()));
         pk.pack_str_body(value.str->data(),

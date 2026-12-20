@@ -19,17 +19,15 @@
 #include <QDockWidget>
 #include <QTabBar>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <winuser.h>
+#endif
+
 namespace veles {
 namespace ui {
 
 #ifdef Q_OS_WIN
-
-/*****************************************************************************/
-/* Native Windows events */
-/*****************************************************************************/
-
-#include <windows.h>
-#include <winuser.h>
 
 void stopTabBarDragging(QTabBar* /*object*/) {
   INPUT event;
