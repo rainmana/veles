@@ -32,7 +32,7 @@ class MsgpackWrapper(pep487.NewObject):
         self.packer = msgpack.Packer(
             use_bin_type=True, default=MsgpackWrapper.pack_obj)
         self.unpacker = msgpack.Unpacker(
-            encoding='utf-8', ext_hook=MsgpackWrapper.load_obj)
+            raw=False, ext_hook=MsgpackWrapper.load_obj)
 
     @classmethod
     def pack_obj(cls, obj):

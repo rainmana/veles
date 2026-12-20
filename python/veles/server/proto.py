@@ -18,13 +18,14 @@
 # A girl without a name
 
 import asyncio
+import hashlib
 import hmac
 import logging
+import os
 from os import path
 import ssl
 
 import msgpack
-from OpenSSL import crypto
 
 from veles.proto import messages, msgpackwrap
 from veles.proto.messages import PROTO_VERSION
@@ -717,33 +718,40 @@ class ServerProto(asyncio.Protocol):
 
 
 async def create_unix_server(conn, key, path):
+    auth = prepare_auth_key(key)
+    server = await conn.loop.create_unix_server(
+        lambda: ServerProto(conn, auth), path)
     logger.info('Client url: veles+unix://%s@%s', key, path)
-    key = prepare_auth_key(key)
-    return await conn.loop.create_unix_server(
-        lambda: ServerProto(conn, key), path)
+    return server
 
 
 async def create_tcp_server(conn, key, ip, port):
-    logger.info('Client url: veles://%s@%s:%s', key, ip, port)
-    key = prepare_auth_key(key)
-    return await conn.loop.create_server(
-        lambda: ServerProto(conn, key), ip, port)
+    auth = prepare_auth_key(key)
+    server = await conn.loop.create_server(
+        lambda: ServerProto(conn, auth), ip, port)
+    logger.info('Client url: veles://%s@%s:%s', key, ip,
+                server.sockets[0].getsockname()[1])
+    return server
 
 
 async def create_ssl_server(conn, key, ip, port, cert_dir):
     cert_path = path.join(cert_dir, 'veles.cert')
     key_path = path.join(cert_dir, 'veles.key')
-    if not path.isfile(cert_path) or not path.isfile(key_path):
+    if not path.exists(cert_path) and not path.exists(key_path):
+        os.makedirs(cert_dir, mode=0o700, exist_ok=True)
         helpers.generate_ssl_cert(cert_path, key_path)
-    with open(cert_path) as f:
-        cert = f.read()
-    cert = crypto.load_certificate(crypto.FILETYPE_PEM, cert)
-    fingerprint = cert.digest('sha256').decode().replace(':', '').lower()
-
-    logger.info('Client url: veles+ssl://%s:%s@%s:%s',
-                key, fingerprint, ip, port)
-    key = prepare_auth_key(key)
-    sc = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    elif not path.isfile(cert_path) or not path.isfile(key_path):
+        raise FileNotFoundError('Incomplete Veles identity: restore both '
+                                'veles.cert and veles.key in ' + str(cert_dir))
+    sc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    sc.minimum_version = ssl.TLSVersion.TLSv1_2
     sc.load_cert_chain(cert_path, key_path)
-    return await conn.loop.create_server(
-        lambda: ServerProto(conn, key), ip, port, ssl=sc)
+    with open(cert_path, encoding='ascii') as f:
+        cert = ssl.PEM_cert_to_DER_cert(f.read())
+    fingerprint = hashlib.sha256(cert).hexdigest()
+    auth = prepare_auth_key(key)
+    server = await conn.loop.create_server(
+        lambda: ServerProto(conn, auth), ip, port, ssl=sc)
+    logger.info('Client url: veles+ssl://%s:%s@%s:%s',
+                key, fingerprint, ip, server.sockets[0].getsockname()[1])
+    return server

@@ -19,7 +19,6 @@
 
 import asyncio
 import logging
-import ssl
 
 import msgpack
 
@@ -48,6 +47,7 @@ class ClientProto(asyncio.Protocol):
         self.client_description = description
         self.client_type = type
         self.fingerprint = fingerprint
+        self.pin_error = None
 
     def _authorize(self):
         self.transport.write(self.auth_key)
@@ -60,9 +60,15 @@ class ClientProto(asyncio.Protocol):
         ))
 
     def connection_made(self, transport):
-        cert = transport.get_extra_info('ssl_object').getpeercert(True)
-        helpers.validate_cert(cert, self.fingerprint)
         self.transport = transport
+        tls = transport.get_extra_info('ssl_object')
+        if tls is not None:
+            try:
+                helpers.validate_cert(tls.getpeercert(True), self.fingerprint)
+            except ValueError as exc:
+                self.pin_error = exc
+                transport.close()
+                return
         self._authorize()
 
     def data_received(self, data):
@@ -106,7 +112,8 @@ class ClientProto(asyncio.Protocol):
         await handlers[msg.object_type](msg)
 
     def connection_lost(self, ex):
-        raise RuntimeError("Connection lost")
+        if ex is not None:
+            logger.warning("Connection lost: %s", ex)
 
     def send_msg(self, msg):
         self.transport.write(self.packer.pack(msg.dump()))
@@ -221,9 +228,12 @@ async def create_client(loop, url):
             lambda: ClientProto(url.auth_key, fingerprint=url.fingerprint),
             url.host, url.port)
     elif url.scheme == helpers.UrlScheme.SSL_SCHEME:
-        return await loop.create_connection(
+        transport, proto = await loop.create_connection(
             lambda: ClientProto(url.auth_key, fingerprint=url.fingerprint),
             url.host, url.port,
-            ssl=ssl.SSLContext())
+            ssl=helpers.pinned_client_context())
+        if proto.pin_error is not None:
+            raise proto.pin_error
+        return transport, proto
     else:
         raise ValueError('Wrong scheme provided!')

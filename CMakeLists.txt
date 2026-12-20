@@ -1,58 +1,37 @@
-set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/")
+cmake_minimum_required(VERSION 3.22)
+project(VELES LANGUAGES C CXX)
 
-# HACK: An ugly hack to provide default compilation type.
-if(DEFINED CMAKE_BUILD_TYPE)
-   set(CMAKE_BUILD_TYPE ${CMAKE_BUILD_TYPE} CACHE STRING "Choose the type of
-build, options are: None(CMAKE_CXX_FLAGS or CMAKE_C_FLAGS used) Debug
-Release RelWithDebInfo MinSizeRel.")
-else()
-   set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Choose the type of build,
-options are: None(CMAKE_CXX_FLAGS or CMAKE_C_FLAGS used) Debug Release
-RelWithDebInfo MinSizeRel.")
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(FATAL_ERROR "Windows builds require a 64-bit toolchain")
+endif()
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
-if(APPLE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.10" CACHE STRING "Minimum macOS deployment version")
-endif()
-
-project(VELES C CXX)
-if(WIN32)
-  if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "Windows 32-bit is not supported due to performance problems in msgpack")
-  endif()
-  cmake_minimum_required(VERSION 3.10.0)
-else()
-  cmake_minimum_required(VERSION 3.1.0)
-endif()
-
-include("cmake/googletest.cmake")
+include(CTest)
 include("cmake/qt.cmake")
-include("cmake/zlib.cmake")
-include("cmake/msgpack.cmake")
-include("cmake/cppgen.cmake")
-include("cmake/server.cmake")
-include("cmake/openssl.cmake")
+find_package(Threads REQUIRED)
+find_package(ZLIB 1.2.13 REQUIRED)
+find_path(MSGPACK_INCLUDE_PATH NAMES msgpack.hpp REQUIRED)
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" -c "import cryptography, msgpack, six"
+    RESULT_VARIABLE VELES_MISSING_PACKAGES
+)
+if(VELES_MISSING_PACKAGES)
+  message(FATAL_ERROR "Install python/requirements.txt with ${Python3_EXECUTABLE} -m pip install -r python/requirements.txt")
+endif()
 
 # Compiler flags
 if(MINGW)
   # MinGW is not supported because of C++14 problems (and many others).
   message(FATAL_ERROR "MinGW is not supported, use MSVC on Windows")
 endif()
-set(CMAKE_CXX_STANDARD 14) # Use C++14
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
-set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
-set(CMAKE_INSTALL_RPATH ".")
-if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")  # All warnings
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14")  # For clang-tidy
-  set(ADDITIONAL_LINK_LIBRARIES "pthread")
-endif()
-
-# FreeBSD support
-if(${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD")
-  # Link BSD threading.
-  list(APPEND ADDITIONAL_LINK_LIBRARIES "thr")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_compile_options(-Wall)
 endif()
 
 if(MSVC)
@@ -65,10 +44,6 @@ if(MSVC)
   # see: https://docs.microsoft.com/en-us/cpp/build/reference/mp-build-with-multiple-processes
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP ")
 endif()
-if(APPLE)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14")  # For clang-tidy
-endif()
-
 if(WIN32)
   set(WINDOWS_APPLICATION_OUT_DIRECTORY "Veles UI")
   # Overwrite default Debug/Release/RelWithDebInfo/MinSizeRel application directory.
@@ -104,7 +79,7 @@ set(MSGPACK_CPP_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/models.cc")
 set(PYTHON_DIR ${CMAKE_SOURCE_DIR}/python)
 
 add_custom_command(OUTPUT ${MSGPACK_CPP_HEADER} ${MSGPACK_CPP_SOURCE} ${MSGPACK_CPP_FWD_HEADER}
-    COMMAND ${PYEXE} -m veles.cpp.generate ${CMAKE_CURRENT_BINARY_DIR}
+    COMMAND Python3::Interpreter -m veles.cpp.generate "${CMAKE_CURRENT_BINARY_DIR}"
         veles.data.repack
         veles.proto.node
         veles.proto.check
@@ -116,7 +91,7 @@ add_custom_command(OUTPUT ${MSGPACK_CPP_HEADER} ${MSGPACK_CPP_SOURCE} ${MSGPACK_
         veles.tests.schema.cpp_test_models
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/python
     COMMENT "Generating msgpack C++ code from Python"
-    DEPENDS cpp_python_gen
+    DEPENDS
         ${PYTHON_DIR}/veles/cpp/generate.py
         ${PYTHON_DIR}/veles/data/repack.py
         ${PYTHON_DIR}/veles/proto/check.py
@@ -290,7 +265,6 @@ add_library(veles_base
     ${SRC_DIR}/ui/hexedit.cc
     ${SRC_DIR}/ui/hexeditwidget.cc
     ${SRC_DIR}/ui/logwidget.cc
-    ${SRC_DIR}/ui/main.cc
     ${SRC_DIR}/ui/mainwindowwithdetachabledockwidgets.cc
     ${SRC_DIR}/ui/nodetreewidget.cc
     ${SRC_DIR}/ui/nodewidget.cc
@@ -344,20 +318,32 @@ add_library(veles_base
 
 # Exe: Main executable
 add_executable(main_exe
+    ${SRC_DIR}/ui/main.cc
     ${GUI_TYPE}
     ${RESOURCES}
     ${ICONS}
     ${VISUALIZATION_SHADERS}
 )
 
-qt5_use_modules(veles_base Core Gui Widgets Network)
-
-target_link_libraries(main_exe veles_base Qt5::Widgets ${ZLIB_LIBRARIES} ${ADDITIONAL_LINK_LIBRARIES})
+target_include_directories(veles_base SYSTEM PUBLIC "${MSGPACK_INCLUDE_PATH}")
+target_compile_definitions(veles_base PUBLIC MSGPACK_NO_BOOST)
+target_link_libraries(veles_base PUBLIC Qt5::Widgets Qt5::Network ZLIB::ZLIB Threads::Threads)
+target_link_libraries(main_exe PRIVATE veles_base)
 set_target_properties(main_exe PROPERTIES OUTPUT_NAME "veles")
-add_dependencies(main_exe openssl zlib msgpack-c)
+include("cmake/server.cmake")
 
-if(GTEST_FOUND AND GMOCK_FOUND)
-  include_directories(${GTEST_INCLUDE_DIRS} ${GMOCK_INCLUDE_DIRS})
+if(BUILD_TESTING)
+  add_test(NAME python_tests COMMAND Python3::Interpreter -m unittest discover
+           WORKING_DIRECTORY "${PYTHON_DIR}")
+  if(GOOGLETEST_SRC_PATH)
+    set(gtest_force_shared_crt ON CACHE BOOL "Use the shared MSVC runtime")
+    add_subdirectory("${GOOGLETEST_SRC_PATH}" googletest-bin EXCLUDE_FROM_ALL)
+  else()
+    find_package(GTest QUIET)
+  endif()
+endif()
+
+if(BUILD_TESTING AND TARGET GTest::gmock)
   add_executable(run_test
       ${TEST_DIR}/run_test.cc
       ${TEST_DIR}/data/bindata.cc
@@ -380,15 +366,10 @@ if(GTEST_FOUND AND GMOCK_FOUND)
       ${TEST_DIR}/util/edit.cc
   )
 
-  target_link_libraries(run_test veles_base ${GTEST_LIBRARIES} ${GMOCK_LIBRARIES})
-
-  add_custom_command(TARGET run_test
-      COMMENT "Running tests"
-      COMMAND $<TARGET_FILE:run_test> "--gtest_output=xml:results.xml"
-      DEPENDS $<TARGET_FILE:run_test>
-  )
-else()
-  message("gtest and/or gmock not found - tests won't be built")
+  target_link_libraries(run_test PRIVATE veles_base GTest::gmock)
+  add_test(NAME cpp_tests COMMAND run_test --gtest_output=xml:results.xml)
+elseif(BUILD_TESTING)
+  message(STATUS "Install GoogleTest and GoogleMock to enable C++ tests")
 endif()
 
 # Post-build: linting
@@ -486,7 +467,6 @@ if(CLANG_TIDY)
   add_custom_target(lint_depends
       DEPENDS
           ${MSGPACK_CPP_HEADER}
-          ${MSGPACK_EXTRACT_PATH}
           ${FORMS}
   )
 
@@ -530,11 +510,8 @@ endif()
 if(CMAKE_HOST_UNIX AND NOT CMAKE_HOST_APPLE)
   set(CPACK_PACKAGE_CONTACT "contact@veles.io")
   set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-  set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt5core5a (>= 5.5.1), libqt5gui5 (>= 5.5.1),
-      libqt5widgets5 (>= 5.5.1), libqt5network5 (>= 5.5.1), zlib1g (>= 1:1.2.8), g++,
-      python3 (>= 3.5.0), python3-venv (>= 3.5.0), python3-dev (>= 3.5.0),
-      openssl (>= 1.0.0), libffi-dev, libssl-dev (>= 1.0.0)"
-  )
+  set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+  set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.11), python3-cryptography, python3-msgpack, python3-six")
   install(TARGETS main_exe RUNTIME DESTINATION bin COMPONENT "application")
 
   install(FILES "${PROJECT_SOURCE_DIR}/resources/install/veles.desktop" DESTINATION share/applications/ COMPONENT "application")
@@ -550,27 +527,16 @@ if(WIN32)
       TARGET main_exe POST_BUILD
       COMMENT "Ensuring Qt dependencies"
       COMMAND ${WINDEPLOYQT_EXECUTABLE} ${WINDEPLOYQT_ARGS} $<TARGET_FILE:main_exe>
-      DEPENDS $<TARGET_FILE:main_exe>
   )
   # Copy winddeployqt output to the directory with the main UI binary.
   install(DIRECTORY ${WIN_DEPLOY_DIR} DESTINATION ${WINDOWS_APPLICATION_OUT_DIRECTORY} COMPONENT "application")
   add_custom_command(
       TARGET main_exe POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_directory "${WIN_DEPLOY_DIR}" "${WINDOWS_APPLICATION_OUT_DIRECTORY}"
-      DEPENDS $<TARGET_FILE:main_exe>
   )
 
   install(TARGETS main_exe RUNTIME DESTINATION ${WINDOWS_APPLICATION_OUT_DIRECTORY} COMPONENT "application")
   set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "ExecWait '\\\"$INSTDIR\\\\${WINDOWS_APPLICATION_OUT_DIRECTORY}\\\\${VCREDIST_BINARY}\\\" /install /passive'")
-  install(FILES "${OPENSSL_DLL_DIR}/libeay32.dll" "${OPENSSL_DLL_DIR}/ssleay32.dll" DESTINATION ${WINDOWS_APPLICATION_OUT_DIRECTORY} COMPONENT "application")
-  add_custom_command(
-      TARGET main_exe POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different
-          "${OPENSSL_DLL_DIR}/libeay32.dll"
-          "${OPENSSL_DLL_DIR}/ssleay32.dll"
-          ${WINDOWS_APPLICATION_OUT_DIRECTORY}
-      COMMENT "Copying OpenSSL DLLs"
-  )
   set(CPACK_NSIS_EXECUTABLES_DIRECTORY ${WINDOWS_APPLICATION_OUT_DIRECTORY})
   set(CPACK_NSIS_MUI_FINISHPAGE_RUN "veles")
   set(CPACK_NSIS_INSTALLED_ICON_NAME "${WINDOWS_APPLICATION_OUT_DIRECTORY}/veles.exe")
@@ -599,7 +565,6 @@ if(APPLE)
   add_custom_command(TARGET main_exe POST_BUILD
       COMMENT "Ensuring Qt dependencies"
       COMMAND ${MACDEPLOYQT_EXECUTABLE} ARGS ${CMAKE_CURRENT_BINARY_DIR}/\${CONFIGURATION}/$<TARGET_PROPERTY:main_exe,OUTPUT_NAME>.app ${MACDEPLOYQT_ARGS}
-      DEPENDS $<TARGET_FILE:main_exe>
   )
   set_target_properties(main_exe PROPERTIES MACOSX_BUNDLE TRUE)
   set_target_properties(main_exe PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/resources/MacOSXBundleInfo.plist.in)

@@ -34,7 +34,8 @@ args = parser.parse_args()
 logging.basicConfig(level=logging.getLevelName(args.log_level))
 
 logging.info('Świtezianka plugin is starting up...')
-loop = asyncio.get_event_loop()
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
 
 proto = loop.run_until_complete(proto.create_client(loop, args.server_url))[1]
 conn = AsyncRemoteConnection(loop, proto)

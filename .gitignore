@@ -10,3 +10,7 @@ CMakeSettings.json
 *.vsp
 *.vspx
 *.psess
+
+.venv/
+.codegraph/
+__pycache__/
