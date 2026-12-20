@@ -12,7 +12,8 @@ RUN python3 -m venv /opt/veles && python -m pip install -r python/requirements.t
 
 COPY . .
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build build --parallel 2 --target main_exe run_test \
-    && ctest --test-dir build --output-on-failure \
+    -DVELES_TEST_OPENGL=ON \
+    && cmake --build build --parallel 2 --target main_exe run_test render_test \
+    && xvfb-run -a ctest --test-dir build --output-on-failure \
     && cmake --install build --prefix /opt/veles \
     && xvfb-run -a python test/build/smoke_desktop.py /opt/veles/bin/veles

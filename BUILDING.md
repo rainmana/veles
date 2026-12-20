@@ -1,191 +1,96 @@
-# Building instructions
+# Build and test Veles
 
-## Linux
+Run these commands at the repository root. The desktop needs CMake 3.22+,
+a C++17 compiler, Qt 5.15 (Widgets and Network with TLS), zlib 1.2.13+,
+MessagePack C++ headers and Python 3.11+. The Python interpreter generates
+the C++ protocol types at build time and runs the local server at launch.
+Keep the virtual environment active for both steps.
 
-Dependencies:
+## Ubuntu 24.04
 
-- `cmake` >= 3.1.0
-- `zlib`
-- `qt` >= 5.5 ( >= 5.6 is required if you want to rearrange tabs using
-drag&drop)
-- `Python3.5+`
-- `python3-msgpack`
-- `python3-openssl` or `python3-pyopenssl` (depending on your distro)
-- `OpenSSL` >= 1.0.0, < 1.1.0
+```sh
+sudo apt-get update
+sudo apt-get install ca-certificates cmake g++ ninja-build qtbase5-dev \
+  libmsgpack-cxx-dev zlib1g-dev libgtest-dev libgmock-dev python3-venv \
+  xvfb xauth libgl1-mesa-dri libglx-mesa0 fonts-dejavu-core
 
-Optional dependencies: (recommended for development)
-- `clang-tidy`
-- `clang-format`
-- `libclang-common-dev`
-- `gtest`
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r python/requirements.txt
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DPython3_EXECUTABLE="$VIRTUAL_ENV/bin/python" -DVELES_TEST_OPENGL=ON
+cmake --build build --parallel 2
+xvfb-run -a ctest --test-dir build --output-on-failure
+./build/veles
+```
 
-If your distribution has -dev or -devel packages, you'll also need ones
-corresponding to the dependencies above.
+Give the executable a filename to open it at startup. To install under a
+user-owned prefix, run `cmake --install build --prefix "$HOME/.local"`.
+Keep the Python environment available. To run outside the activated shell,
+set `VELES_PYTHON` to the absolute path of its Python executable.
 
-On Ubuntu it can be done like this:
+To repeat the entire Linux CI build, including importing a synthetic file
+into a fresh database with the installed GUI, run the following in a clean
+checkout with Docker.
+
+```sh
+docker build -f test/build/Dockerfile .
+```
+
+## Windows x64
+
+For the prebuilt archive, see [Try it](README.md#try-it). The following
+source build uses the MSYS2 UCRT64 shell and a separate x64 CPython 3.14
+installation from python.org. Adjust the path in the first line.
+
 ```bash
-apt-get install cmake zlib1g-dev qtbase5-dev g++ python3 python3-venv \
-    python3-dev python3-msgpack python3-openssl libffi-dev libssl-dev \
-    clang-tidy-6.0 clang-format-6.0 libclang-common-6.0-dev
+py="/c/Users/YOUR_NAME/AppData/Local/Programs/Python/Python314/python.exe"
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt5-base,msgpack-cxx,zlib}
+"$py" -m venv .venv
+py="$PWD/.venv/Scripts/python.exe"
+"$py" -m pip install -r python/requirements.txt
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" -DBUILD_TESTING=OFF \
+  -DPython3_EXECUTABLE="$(cygpath -m "$py")"
+cmake --build build --parallel 4
+"$py" test/build/package_windows.py "build/Veles UI" "$(cygpath -m /ucrt64)"
+./build/portable/veles.exe
 ```
 
-To build:
-```bash
-$ mkdir build
-$ cd build
-$ cmake -D CMAKE_BUILD_TYPE=RelWithDebInfo ..
-$ make
+Packaging needs internet access to download the checksum-verified CPython
+embeddable distribution and binary wheels. It expects a fresh
+`build/portable` directory name. Move any earlier output aside first.
+The [workflow](.github/workflows/build.yml) runs an import test on a clean
+Windows runner with the build tools removed from the application search path.
+
+## Server and tests
+
+On Windows, macOS or Linux, select a Python 3.11+ virtual environment.
+Run these commands from the repository root to test the server separately.
+
+```sh
+python -m pip install ./python
+cd python
+python -m unittest discover
 ```
 
-To install [which is optional], use:
-```bash
-$ make install
-```
+The integration tests use temporary directories and ephemeral loopback ports.
+The C++ unit tests require GoogleTest and GoogleMock. Without them, CMake
+omits the C++ tests. The optional OpenGL tests also need a display, which
+can be a virtual display with Mesa software rendering.
 
-To run Veles from build directory we recommend creating virtualenv for Veles:
-```bash
-$ python3 -m venv ~/venv/veles
-$ . ~/venv/veles/bin/activate
-(veles) $ pip install -r ../python/requirements.txt
-```
+## Troubleshooting
 
-Then to run Veles you will need to activate the venv before running Veles:
-```bash
-$ . ~/venv/veles/bin/activate
-(veles) $ ./veles
-```
-
-If you want to install to a non-default directory, you'll also need to pass
-it as an option to cmake before building, eg.:
-```bash
-$ cmake -D CMAKE_INSTALL_PREFIX:PATH=/usr/local ..
-```
-
-Python tests dependencies:
-
-- `git`
-- `Python2.7`
-- Python packages:
-    - `pip`
-    - `tox>=2.4.0`
-
-On Ubuntu it can be done like this:
-```bash
-apt-get install git python2.7 python2.7-dev python3-pip
-pip3 install tox>=2.4.0
-```
-
-## Windows
-
-You will need to install the following:
-
-- `Qt` for `msvc2017_64`
-- `Visual Studio 2017` (Community edition is enough; you will need MSVC even
-when using only Qt Creator)
-- `cmake` + `git` (both can be installed with Visual Studio)
-- `perl` (only for building OpenSSL; e.g.
-[Strawberry Perl](http://strawberryperl.com/))
-- `Python3.5+` (you will also need to install dependencies from
-`python/requirements.txt`)
-
-and add a folder containing `cmake` to `PATH`.
-
-### Qt Creator
-
-Click `Open Project`, open `CMakeLists.txt` and configure the project for
-`MSVC2017 64bit`. Build the project.
-
-In case of problems with perl, set `PERL_EXECUTABLE` in CMake configuration to
-the absolute path of `perl.exe`.
-
-For speeding up further builds see the notes under `Visual Studio 2017` section.
-
-### Visual Studio 2017
-
-Open the source folder using `File` -> `Open` -> `Folder...` and then open CMake
-settings: `CMake` -> `Change CMake Settings` -> `CMakeLists.txt`.
-Example minimal config:
-
-```json
-{
-  "configurations": [
-    {
-      "name": "x64-Debug",
-      "generator": "Visual Studio 15 2017 Win64",
-      "configurationType": "Debug",
-      "inheritEnvironments": [ "msvc_x64" ],
-      "buildRoot": "DRIVE:\\some_path\\veles-build-${name}",
-      "cmakeCommandArgs": "",
-      "buildCommandArgs": "-m -v:minimal",
-      "ctestCommandArgs": "",
-      "variables": [
-        {
-          "name": "CMAKE_PREFIX_PATH",
-          "value": "C:\\Qt\\5.9.1\\msvc2017_64"
-        },
-        {
-          "name": "PERL_EXECUTABLE",
-          "value": "C:\\StrawberryPerl\\perl\\bin\\perl.exe"
-        }
-      ]
-    },
-    {
-      "name": "x64-RelWithDebInfo",
-      "generator": "Visual Studio 15 2017 Win64",
-      "configurationType": "RelWithDebInfo",
-      "inheritEnvironments": [ "msvc_x64" ],
-      "buildRoot": "DRIVE:\\some_path\\veles-build-${name}",
-      "cmakeCommandArgs": "",
-      "buildCommandArgs": "-m -v:minimal",
-      "ctestCommandArgs": "",
-      "variables": [
-        {
-          "name": "CMAKE_PREFIX_PATH",
-          "value": "C:\\Qt\\5.9.1\\msvc2017_64"
-        },
-        {
-          "name": "PERL_EXECUTABLE",
-          "value": "C:\\StrawberryPerl\\perl\\bin\\perl.exe"
-        }
-      ]
-    }
-  ]
-}
-```
-
-After the first successful build you can greatly speedup CMake configuration
-step and the build itself:
-- Copy `libeay32.dll` and `ssleay32.dll` from
-`veles-build-${name}\openssl-1.0.2l\out32dll` to a separate folder outside the
-build directory and set CMake var `OPENSSL_DLL_DIR` to it. Do this step for all
-used configurations (e.g. `Debug` and `RelWithDebInfo`).
-- Copy `zlibstatic.lib` (or `zlibstaticd.lib` for debug builds) from
-`veles-build-${name}\zlib\${name}\` to a separate folder and point
-`ZLIB_LIBRARY` to it. Do the same with `zlib.h` and `zconf.h` from
-`veles-build-${name}\prefix\include\`, this time using `ZLIB_INCLUDE_DIR`.
-Repeat for all used configurations.
-
-
-## Additional Info
-
-If you want to start Veles without doing `install` step, you will additionally
-have to set `Server script` field in `Connection` -> `Connect...` dialog to
-point to the `srv.py` file (which you can find in `python` folder in the Veles
-source tree).
-
-If you want to run tests you will also need `Google Test`:
-
-1. `git clone https://github.com/google/googletest.git`
-2. Set `GOOGLETEST_SRC_PATH` to the cloned folder.
-
-Enabling auto code formatting (build target `format`) and static analysis
-(target `lint`):
-
-1. Install [LLVM 6.0.0](https://releases.llvm.org/download.html#6.0.0).
-2. Set `CLANG_TOOLS_PATH` to a folder containing clang-format and clang-tidy
-(e.g. `C:\Program Files\LLVM\bin`).
-
-Correctly configured build should take about 2 minutes on a CPU with 8
-hyper-threads. If you find any problems with the instructions listed above, feel
-free to create an issue or ping us on IRC
-([#veles](https://webchat.freenode.net/?channels=#veles)).
+- **Server won't start** — Check the log, the selected interpreter and port
+  3135. A saved connection profile can still point at a previous installation.
+  For a build-tree launch, use the `python/srv.py` beside the executable.
+  A Linux install uses `share/veles-server/srv.py` under its prefix.
+- **Local data** — The default locations are
+  `%LOCALAPPDATA%\CodiSec\Veles` on Windows and
+  `$XDG_DATA_HOME/CodiSec/Veles` on Linux (normally
+  `~/.local/share/CodiSec/Veles`). Close Veles before copying a database.
+  If one half of the TLS identity is missing, restore the matching
+  `veles.cert` and `veles.key` together.
+- **Empty visualization** — Check for OpenGL 3.3 core support. A digram
+  requires at least two bytes and a trigram requires at least three.
+  On Linux, try `LIBGL_ALWAYS_SOFTWARE=1 ./build/veles` to compare drivers.

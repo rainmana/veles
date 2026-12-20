@@ -27,7 +27,14 @@ def smoke_test(executable):
                 raise RuntimeError('Windows smoke test requires a fresh hosted runner')
             env.pop('VELES_PYTHON')
             env.pop('QT_PLUGIN_PATH', None)
-            env['PATH'] = str(Path(env['SystemRoot']) / 'System32')
+            env['PATH'] = str(Path(env['SYSTEMROOT']) / 'System32')
+            env['QT_LOGGING_TO_CONSOLE'] = '1'
+            # Verify that the bundled interpreter can import the staged code
+            # and its native extensions without any system Python on PATH.
+            subprocess.run([executable.parent / 'runtime/python.exe', '-c',
+                            'import sqlite3, ssl, msgpack, veles.server.proto; '
+                            'from cryptography import x509; print(ssl.OPENSSL_VERSION)'],
+                           env=env, cwd=root, check=True, timeout=15)
         proc = subprocess.Popen([executable, sample], env=env,
                                 start_new_session=not windows, cwd=root)
         try:
@@ -54,7 +61,8 @@ def smoke_test(executable):
                         print(f'Veles imported {len(content)} bytes over local TLS')
                         return
                 time.sleep(0.2)
-            raise TimeoutError('No file data reached the Veles database')
+            files = [p.name for p in data_dir.rglob('veles.*')]
+            raise TimeoutError(f'No file data reached the Veles database. Found {files}')
         finally:
             if windows:
                 if proc.poll() is None:
