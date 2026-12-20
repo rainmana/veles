@@ -459,7 +459,6 @@ bool TrigramWidget::initializeVisualizationGL() {
   glClearColor(0, 0, 0, 1);
   glEnable(GL_DEPTH_TEST);
   glEnable(GL_PROGRAM_POINT_SIZE);
-  glEnable(GL_POINT_SPRITE);
 
   if (use_brightness_heuristic_) {
     autoSetBrightness();
@@ -500,7 +499,8 @@ void TrigramWidget::initShaders() {
 }
 
 void TrigramWidget::initTextures() {
-  auto size = static_cast<int>(getDataSize());
+  // Keep a valid buffer even when there are no complete triples to draw.
+  auto size = std::max(1, static_cast<int>(getDataSize()));
   auto* data = reinterpret_cast<const uint8_t*>(getData());
 
   databuf_ = new QOpenGLBuffer(QOpenGLBuffer::Type(GL_TEXTURE_BUFFER));
@@ -612,10 +612,13 @@ void TrigramWidget::resizeGLImpl(int w, int h) {
 
 void TrigramWidget::paintGLImpl() {
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  const auto size = static_cast<unsigned>(getDataSize());
+  if (size < 3) {
+    return;
+  }
   glEnable(GL_BLEND);
   glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ONE, GL_ONE);
   glDepthFunc(GL_ALWAYS);
-  auto size = static_cast<unsigned>(getDataSize());
 
   program_.bind();
   texture_->bind();
@@ -672,7 +675,7 @@ void TrigramWidget::paintGLImpl() {
   float point_size_factor = 0.01f * std::min(width_, height_);
   program_.setUniformValue("point_size_factor", point_size_factor);
   GLfloat c_brightness = brightness_ * brightness_ * brightness_;
-  c_brightness /= getDataSize();
+  c_brightness /= size;
   program_.setUniformValue("c_brightness", c_brightness);
   program_.setUniformValue("c_color_begin", color_begin_);
   program_.setUniformValue("c_color_end", color_end_);

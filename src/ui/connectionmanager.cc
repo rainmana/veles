@@ -19,6 +19,7 @@
 #include <QAction>
 #include <QFileDialog>
 #include <QTimer>
+#include <QUrl>
 
 #include "ui/dialogs/connectiondialog.h"
 #include "ui/logwidget.h"
@@ -114,6 +115,7 @@ void ConnectionManager::locallyCreatedServerFinished(
   kill_locally_created_server_action_->setEnabled(false);
   server_process_->deleteLater();
   server_process_ = nullptr;
+  pending_server_url_.clear();
   is_server_process_running_ = false;
   if (restart_server_after_kill_) {
     restart_server_after_kill_ = false;
@@ -188,49 +190,27 @@ void ConnectionManager::startLocalServer() {
     scheme = client::SCHEME_TCP;
   }
 
-  QStringList arguments;
-  arguments << server_file_name << "--cert-dir"
-            << connection_dialog_->certificateDir()
-            << QString("%1://%2@%3:%4")
-                   .arg(scheme)
-                   .arg(connection_dialog_->authenticationKey())
-                   .arg(connection_dialog_->serverHost())
-                   .arg(connection_dialog_->serverPort())
-            << connection_dialog_->databaseFile();
+  // Pass the URL over the child process pipe. It contains the auth key.
+  pending_server_url_ = QString("%1://%2@%3:%4")
+                            .arg(scheme)
+                            .arg(connection_dialog_->authenticationKey())
+                            .arg(connection_dialog_->serverHost())
+                            .arg(connection_dialog_->serverPort());
+  QStringList arguments{server_file_name, "--cert-dir",
+                        connection_dialog_->certificateDir(), "-",
+                        connection_dialog_->databaseFile()};
 
-#if defined(Q_OS_LINUX)
-  QString python_interpreter_executable(
-      "/usr/share/veles-server/venv/bin/python3");
-  QFileInfo check_file(python_interpreter_executable);
-  if (!check_file.exists()) {
-    python_interpreter_executable = QString("python3");
-  }
-#elif defined(Q_OS_WIN)
-  QString python_interpreter_executable(qApp->applicationDirPath() +
-                                        "/../veles-server/python/python.exe");
-  QFileInfo check_file(python_interpreter_executable);
-  if (!check_file.exists()) {
-    python_interpreter_executable = QString("py.exe");
-  }
-#elif defined(Q_OS_MAC)
-  QString python_interpreter_executable(
-      qApp->applicationDirPath() +
-      "/../Resources/veles-server/venv/bin/python3");
-  QFileInfo check_file(python_interpreter_executable);
-  if (!check_file.exists()) {
-    python_interpreter_executable = QString("python3");
-  }
-#elif defined(Q_OS_FREEBSD)
-  QString python_interpreter_executable("/usr/local/bin/python3");
-  QFileInfo check_file(python_interpreter_executable);
-  if (!check_file.exists()) {
-    python_interpreter_executable = QString("python3");
-  }
+  QString python_interpreter_executable = qEnvironmentVariable("VELES_PYTHON");
+  if (python_interpreter_executable.isEmpty()) {
+#ifdef Q_OS_WIN
+    const auto embedded = qApp->applicationDirPath() + "/runtime/python.exe";
+    python_interpreter_executable = QFileInfo(embedded).isFile()
+                                        ? embedded
+                                        : QStringLiteral("python.exe");
 #else
-#warning \
-    "This OS is not officially supported, you may need to set this string manually."
-  QString python_interpreter_executable("python3");
+    python_interpreter_executable = "python3";
 #endif
+  }
 
   QTextStream out(veles::ui::LogWidget::output());
   out << "Trying to start a new server..." << endl
@@ -238,14 +218,12 @@ void ConnectionManager::startLocalServer() {
       << "    python script name: " << server_file_name << endl
       << "    python interpreter executable: " << python_interpreter_executable
       << endl
-      << "    arguments:" << endl;
-  for (const auto& arg : arguments) {
-    out << "        " << arg << endl;
-  }
-  out << endl;
+      << endl;
 
   server_process_->start(python_interpreter_executable, arguments,
                          QIODevice::ReadWrite | QIODevice::Text);
+  server_process_->write(pending_server_url_.toUtf8() + '\n');
+  server_process_->closeWriteChannel();
 }
 
 void ConnectionManager::killLocalServer() {
@@ -267,32 +245,43 @@ void ConnectionManager::disconnect() {
 }
 
 void ConnectionManager::serverProcessReadyRead() {
-  if (server_process_ != nullptr && server_process_->bytesAvailable() > 0) {
-    QByteArray out = server_process_->read(server_process_->bytesAvailable());
-    if (out.size() > 0) {
-      if (network_client_->connectionStatus() ==
-          client::NetworkClient::ConnectionStatus::NotConnected) {
-        QString marker("Client url: ");
-        int start_pos = out.indexOf(marker);
-        if (start_pos != -1) {
-          start_pos += marker.length();
-          int end_pos = out.indexOf("\n", start_pos);
-          if (end_pos == -1) {
-            server_process_->waitForReadyRead();
-            QByteArray additional =
-                server_process_->readLine(server_process_->bytesAvailable());
-            out += additional;
-            end_pos = out.indexOf("\n", start_pos);
-          }
-          QByteArray url = out.mid(start_pos, end_pos - start_pos);
-          network_client_->connect(QString::fromUtf8(url),
-                                   connection_dialog_->clientName(),
-                                   veles::util::version::string, "Veles UI",
-                                   "Veles UI", is_local_server_);
-        }
-      }
-      LogWidget::output()->write(out);
+  // QProcess may deliver the marker or URL in several chunks. Leave an
+  // incomplete line buffered rather than blocking the GUI thread.
+  const QByteArray marker("Client url: ");
+  while (server_process_ && server_process_->canReadLine()) {
+    const auto line = server_process_->readLine();
+    const auto start = line.indexOf(marker);
+    if (start < 0) {
+      LogWidget::output()->write(line);
+      continue;
     }
+    if (pending_server_url_.isEmpty() ||
+        network_client_->connectionStatus() !=
+            client::NetworkClient::ConnectionStatus::NotConnected) {
+      continue;
+    }
+    // Only the bound port and certificate pin come from the child. Never
+    // send the key to a different host or accept a changed transport.
+    QUrl url(pending_server_url_);
+    const auto reply =
+        QUrl::fromEncoded(line.mid(start + marker.size()).trimmed());
+    if (!reply.isValid() || reply.scheme() != url.scheme() ||
+        reply.host() != url.host() || reply.port() <= 0 ||
+        (url.port() != 0 && url.port() != reply.port())) {
+      continue;
+    }
+    url.setPort(reply.port());
+    if (url.scheme() == client::SCHEME_SSL) {
+      const auto pin = reply.password().remove(':');
+      if (pin.size() != 64) {
+        continue;
+      }
+      url.setPassword(pin);
+    }
+    pending_server_url_.clear();
+    network_client_->connect(url.toString(), connection_dialog_->clientName(),
+                             veles::util::version::string, "Veles UI",
+                             "Veles UI", is_local_server_);
   }
 }
 
@@ -301,11 +290,13 @@ void ConnectionManager::serverProcessErrorOccurred(
   QTextStream out(veles::ui::LogWidget::output());
 
   if (error == QProcess::FailedToStart) {
-    out << "*************************************" << endl
-        << "Failed to run python interpreter." << endl
-        << "Make sure that python >= 3.5 is installed and" << endl
-        << "server script location is set correctly." << endl
-        << "*************************************" << endl;
+    is_server_process_running_ = false;
+    pending_server_url_.clear();
+    server_process_->deleteLater();
+    server_process_ = nullptr;
+    out << "Failed to launch the server. Set VELES_PYTHON to a Python 3.11+ "
+           "interpreter and check the server script location."
+        << endl;
   }
 }
 

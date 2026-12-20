@@ -18,6 +18,10 @@
 #include "network/msgpackobject.h"
 
 #include <cstdint>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -28,6 +32,23 @@ using testing::ContainerEq;
 
 namespace veles {
 namespace messages {
+
+TEST(MsgpackObject, ProtocolV1RoundTrip) {
+  QFile file(VELES_WIRE_V1_PATH);
+  ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+  const auto cases = QJsonDocument::fromJson(file.readAll()).array();
+  ASSERT_FALSE(cases.isEmpty());
+  for (const auto& entry : cases) {
+    const auto hex = entry.toObject().value("wire").toString().toLatin1();
+    SCOPED_TRACE(hex.constData());
+    const auto wire = QByteArray::fromHex(hex);
+    ASSERT_FALSE(wire.isEmpty());
+    const auto decoded = msgpack::unpack(wire.constData(), wire.size());
+    msgpack::sbuffer encoded;
+    msgpack::pack(encoded, MsgpackObject(decoded.get()));
+    EXPECT_EQ(QByteArray(encoded.data(), static_cast<int>(encoded.size())), wire);
+  }
+}
 
 TEST(MsgpackObject, SimpleAccess) {
   MsgpackObject nil;
@@ -228,6 +249,8 @@ TEST(MsgpackObject, SimpleMsgpackConversion) {
 
   MsgpackObject dbl(5.0);
   pack_unpack_check(dbl, "double");
+  MsgpackObject fraction(-5.25);
+  pack_unpack_check(fraction, "fractional double");
 
   MsgpackObject str("FOOBAR");
   pack_unpack_check(str, "string");
@@ -280,7 +303,8 @@ TEST(MsgpackObject, TestUnpack) {
   EXPECT_EQ(unp_obj->getBool(), true);
 
   sbuf.clear();
-  packer.pack(5.0);
+  // Reference float64 from Python msgpack.packb(5.0).
+  sbuf.write("\xcb\x40\x14\x00\x00\x00\x00\x00\x00", 9);
   oh = msgpack::unpack(sbuf.data(), sbuf.size());
   mo = oh.get();
   unp_obj = std::make_shared<MsgpackObject>(mo);

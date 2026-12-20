@@ -28,7 +28,7 @@ vec3 apply_coord_system(vec3 vert);
 
 void main() {
 	int vid = gl_VertexID;
-	v_pos = float(vid) / float(sz - 3u);
+	v_pos = float(vid) / float(max(1u, sz - 3u));
 	uint x = texelFetch(tx, vid).x;
 	uint y = texelFetch(tx, vid + 1).x;
 	uint z = texelFetch(tx, vid + 2).x;

@@ -86,17 +86,19 @@ void DigramWidget::initTextures() {
   memset(bigtab, 0, 256 * 256 * 2 * sizeof(*bigtab));
   auto ftab = new float[256 * 256 * 2];
   const auto* rowdata = reinterpret_cast<const uint8_t*>(getData());
-  for (size_t i = 0; i < getDataSize() - 1; i++) {
+  const auto size = getDataSize();
+  for (size_t i = 0; i + 1 < size; i++) {
     size_t index = rowdata[i] * 512 + rowdata[i + 1] * 2;
     bigtab[index]++;
     bigtab[index + 1] += i;
   }
+  // An empty selection has an all-zero texture.
+  const float scale = size ? static_cast<float>(size) : 1.0f;
   for (int i = 0; i < 256; i++) {
     for (int j = 0; j < 256; j++) {
       int index = i * 512 + j * 2;
-      ftab[index] = static_cast<float>(bigtab[index]) / getDataSize();
-      ftab[index + 1] =
-          static_cast<float>(bigtab[index + 1]) / getDataSize() / getDataSize();
+      ftab[index] = static_cast<float>(bigtab[index]) / scale;
+      ftab[index + 1] = static_cast<float>(bigtab[index + 1]) / scale / scale;
     }
   }
   texture_->setData(QOpenGLTexture::RG, QOpenGLTexture::Float32,
@@ -131,6 +133,8 @@ void DigramWidget::resizeGLImpl(int /*w*/, int /*h*/) {}
 void DigramWidget::paintGLImpl() {
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+  program_.bind();
+  program_.setUniformValue("tx", 0);
   texture_->bind();
   vao_.bind();
 
@@ -140,7 +144,7 @@ void DigramWidget::paintGLImpl() {
   program_.setAttributeBuffer(vertexLocation, GL_FLOAT, 0, 2,
                               sizeof(QVector2D));
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-  program_.setUniformValue("tx", 0);
+  program_.release();
 }
 
 }  // namespace visualization

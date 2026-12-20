@@ -15,7 +15,6 @@
 from __future__ import unicode_literals
 
 import socket
-import ssl
 
 import msgpack
 
@@ -425,12 +424,15 @@ class TcpClient(Client):
 
 class SslClient(Client):
     def __init__(self, ip, port, key, fingerprint, **kwargs):
-        sock = socket.create_connection((ip, port))
-        sc = ssl.SSLContext()
-        sock = sc.wrap_socket(sock)
-        cert = sock.getpeercert(True)
-        helpers.validate_cert(cert, fingerprint)
-        super(SslClient, self).__init__(sock, key, **kwargs)
+        sc = helpers.pinned_client_context()
+        sock = sc.wrap_socket(socket.create_connection((ip, port)),
+                              server_hostname=ip)
+        try:
+            helpers.validate_cert(sock.getpeercert(True), fingerprint)
+            super(SslClient, self).__init__(sock, key, **kwargs)
+        except Exception:
+            sock.close()
+            raise
 
 
 def create_client(url):

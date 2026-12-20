@@ -197,23 +197,19 @@ void setDatabaseName(const QString& database_name) {
 }
 
 QString serverScriptDefault() {
-  QString server_script;
-#if defined(Q_OS_WIN)
-  server_script = qApp->applicationDirPath() + "/../veles-server/srv.py";
-#elif defined(Q_OS_LINUX)
-  server_script = qApp->applicationDirPath() + "/../share/veles-server/srv.py";
-#elif defined(Q_OS_MAC)
-  server_script =
-      qApp->applicationDirPath() + "/../Resources/veles-server/srv.py";
-#else
-#warning \
-    "This OS is not officially supported, you may need to set this path manually."
-#endif
-  QFileInfo check_file(server_script);
-  if (!check_file.exists()) {
-    server_script = qApp->applicationDirPath() + "/python/srv.py";
+  const auto app_dir = qApp->applicationDirPath();
+  const auto staged = app_dir + "/python/srv.py";
+  if (QFileInfo(staged).isFile()) {
+    return staged;
   }
-  return QDir::cleanPath(server_script);
+#ifdef Q_OS_WIN
+  const auto installed = app_dir + "/../veles-server/srv.py";
+#elif defined(Q_OS_MAC)
+  const auto installed = app_dir + "/../Resources/veles-server/srv.py";
+#else
+  const auto installed = app_dir + "/../share/veles-server/srv.py";
+#endif
+  return QDir::cleanPath(installed);
 }
 
 QString serverScript() {

@@ -1,0 +1,13 @@
+[
+  {"type": "integer", "value": "5", "wire": "05"},
+  {"type": "float64", "value": "5.0", "wire": "cb4014000000000000"},
+  {"type": "float64", "value": "-0.0", "wire": "cb8000000000000000"},
+  {"type": "float64", "value": "-5.25", "wire": "cbc015000000000000"},
+  {"type": "text", "value": "\u0394", "wire": "a2ce94"},
+  {"type": "bytes", "value": "00ff", "wire": "c40200ff"},
+  {"type": "node_id", "value": "000102030405060708090a0b0c0d0e0f1011121314151617", "wire": "c71800000102030405060708090a0b0c0d0e0f1011121314151617"},
+  {"type": "node_id", "value": "ffffffffffffffffffffffffffffffffffffffffffffffff", "wire": "c71800ffffffffffffffffffffffffffffffffffffffffffffffff"},
+  {"type": "bin_data", "width": 12, "value": [2748, 1], "wire": "d7010c000000bc0a0100"},
+  {"type": "integer", "value": "4722366482869645213696", "wire": "c70e028000000a01000000000000000000"},
+  {"type": "integer", "value": "-4722366482869645213696", "wire": "c70e027ffffff6feffffffffffffffffff"}
+]

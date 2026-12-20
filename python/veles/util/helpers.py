@@ -14,10 +14,17 @@
 
 import argparse
 import collections
+from datetime import datetime, timedelta, timezone
 from enum import Enum
+import hashlib
+import hmac
+import ipaddress
 import os
+import ssl
 
-from OpenSSL import crypto
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 
 class UrlScheme(Enum):
@@ -76,32 +83,44 @@ def parse_url(url):
 
 
 def generate_ssl_cert(cert_path, key_path):
-    key = crypto.PKey()
-    key.generate_key(crypto.TYPE_RSA, 2048)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'Veles')])
+    now = datetime.now(timezone.utc)
+    local = x509.SubjectAlternativeName([
+        x509.DNSName('localhost'),
+        x509.IPAddress(ipaddress.ip_address('127.0.0.1')),
+        x509.IPAddress(ipaddress.ip_address('::1')),
+    ])
+    cert = (x509.CertificateBuilder()
+            .subject_name(name).issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(days=3650))
+            .add_extension(local, critical=False)
+            .sign(key, hashes.SHA256()))
+    # Never silently replace an existing identity, even on a partial setup.
+    with open(key_path, 'xb', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        f.write(key.private_bytes(serialization.Encoding.PEM,
+                                  serialization.PrivateFormat.PKCS8,
+                                  serialization.NoEncryption()))
+    with open(cert_path, 'xb') as f:
+        f.write(cert.public_bytes(serialization.Encoding.PEM))
 
-    cert = crypto.X509()
-    cert.get_subject().C = "RE"
-    cert.get_subject().O = "VELES"
-    cert.set_serial_number(1000)
-    cert.gmtime_adj_notBefore(0)
-    cert.gmtime_adj_notAfter(10 * 365 * 24 * 60 * 60)
-    cert.set_issuer(cert.get_subject())
-    cert.set_pubkey(key)
-    cert.sign(key, 'sha256')
 
-    with open(cert_path, 'w') as f:
-        f.write(crypto.dump_certificate(crypto.FILETYPE_PEM, cert).decode())
-
-    with os.fdopen(
-            os.open(key_path, os.O_WRONLY | os.O_CREAT, 0o400), 'w') as f:
-        f.write(crypto.dump_privatekey(crypto.FILETYPE_PEM, key).decode())
+def pinned_client_context():
+    # Veles uses the exact SHA-256 pin in the URL as its trust anchor.
+    # Both clients must validate it before transmitting the authentication key.
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
 
 
 def validate_cert(cert, fingerprint):
-    cert = crypto.load_certificate(crypto.FILETYPE_ASN1, cert)
-    remote_fingerprint = (cert.digest('sha256').decode().replace(':', '')
-                          .lower())
-    if fingerprint != remote_fingerprint:
+    remote_fingerprint = hashlib.sha256(cert).hexdigest()
+    if not fingerprint or not hmac.compare_digest(fingerprint, remote_fingerprint):
         raise ValueError(
             'Certificate fingerprint mismatch! '
             'expected: {}, got: {}'.format(fingerprint, remote_fingerprint))

@@ -33,6 +33,23 @@ from veles.tests.proto.test_pos_filter import (
 
 
 class TestDbBackend(unittest.TestCase):
+    def test_non_string_keys_after_reopen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'nested.db')
+            db = DbBackend(path)
+            node = Node(id=NodeID())
+            value = {'nested': [{1: 'value', -2: b'bytes', '1': 3}]}
+            try:
+                db.create(node)
+                db.set_data(node.id, 'payload', value)
+            finally:
+                db.close()
+            db = DbBackend(path)
+            try:
+                self.assertEqual(db.get_data(node.id, 'payload'), value)
+            finally:
+                db.close()
+
     def test_simple(self):
         db = DbBackend(None)
         node = Node(id=NodeID(),

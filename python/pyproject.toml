@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=78.1.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veles"
+version = "2018.5.0.post1"
+description = "Veles binary analysis server and protocol library"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["veles*"]
+
+[tool.setuptools.package-data]
+"veles.tests.proto" = ["wire-v1.json"]

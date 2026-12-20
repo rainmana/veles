@@ -82,6 +82,7 @@ class ConnectionManager : public QObject {
   bool restart_server_after_kill_ = false;  // one-shot
   bool is_server_process_running_ = false;
   QProcess* server_process_ = nullptr;
+  QString pending_server_url_;
   ConnectionDialog* connection_dialog_;
   bool is_local_server_;
   client::NetworkClient* network_client_;

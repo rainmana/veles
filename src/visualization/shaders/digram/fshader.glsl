@@ -22,7 +22,7 @@ void main() {
 	vec4 t = texture(tx, v_coord);
 	float clr = t.x;
 	float ch = t.y;
-	ch /= clr;
+	ch = clr > 0.0 ? ch / clr : 0.0;
 	clr *= 4096.0;
 //	if (clr != 0.0)
 //		clr = 1.0 + (log(clr) / 10.0);

@@ -1,11 +1,4 @@
-#!/usr/bin/env bash
-set -ex
-
-dir=`mktemp -d`
-
-function finish {
-  rm -rf $dir
-}
-trap finish EXIT
-
-tox --workdir $dir
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")"
+exec python3 -m unittest discover "$@"
