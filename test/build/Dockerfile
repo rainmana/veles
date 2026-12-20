@@ -1,34 +1,18 @@
-FROM ubuntu:18.04
+FROM ubuntu:24.04
 
-RUN apt-get update \
-    && apt-get install -y \
-    cmake \
-    zlib1g-dev \
-    qtbase5-dev \
-    g++ \
-    python3 \
-    python3-venv \
-    python3-dev \
-    libffi-dev \
-    libssl-dev \
-    clang-tidy-6.0 \
-    clang-format-6.0 \
-    libclang-common-6.0-dev \
-    # python tests dependencies
-    git \
-    python2.7 \
-    python2.7-dev \
-    python3-pip \
-  && pip3 install tox>=2.4.0
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates cmake g++ ninja-build qtbase5-dev libmsgpack-cxx-dev zlib1g-dev \
+    libgtest-dev libgmock-dev python3-venv xvfb xauth libgl1-mesa-dri libglx-mesa0 \
+    fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 
-COPY . /veles
+WORKDIR /veles
+ENV PATH="/opt/veles/bin:$PATH" LIBGL_ALWAYS_SOFTWARE=1
+COPY python/requirements.txt python/
+RUN python3 -m venv /opt/veles && python -m pip install -r python/requirements.txt
 
-RUN mkdir /veles/build \
-	&& cd /veles/build \
-	&& cmake -D CMAKE_BUILD_TYPE=Debug .. \
-	&& cmake --build . -- -j8 \
-	&& cmake --build . --target lint -- -j8 \
-	&& cmake --build . --target format -- -j8 \
-	&& cpack -D CPACK_PACKAGE_FILE_NAME=veles-docker -G ZIP -C Debug \
-  && ( cd /veles/python && ./run_tests.sh )
-
+COPY . .
+RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --parallel 2 --target main_exe run_test \
+    && ctest --test-dir build --output-on-failure \
+    && cmake --install build --prefix /opt/veles \
+    && xvfb-run -a python test/build/smoke_desktop.py /opt/veles/bin/veles

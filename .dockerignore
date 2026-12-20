@@ -1,0 +1,12 @@
+.git
+.codegraph
+.venv
+build
+**/__pycache__
+**/*.vdb*
+**/*.key
+**/*.cert
+**/*.egg-info
+python/.tox
+python/build
+python/dist
