@@ -13,7 +13,7 @@ as a reference for a future Rust implementation.
 ## Try it
 
 - **Windows x64** — Sign in to GitHub and open a trusted, successful
-  [Build and test run](https://github.com/rainmana/veles/actions/workflows/build.yml).
+  [Build and test run](https://github.com/rainmana/veles/actions).
   Under **Artifacts** download **Veles-Windows-x64**, extract the entire
   archive to a new folder and run `veles.exe`. These unsigned development
   builds expire after 14 days. Qt and Python travel with the executable.

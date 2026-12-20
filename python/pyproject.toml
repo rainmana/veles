@@ -14,3 +14,6 @@ dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["veles*"]
+
+[tool.setuptools.package-data]
+"veles.tests.proto" = ["wire-v1.json"]

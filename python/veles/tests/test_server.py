@@ -25,7 +25,8 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             '--cert-dir', str(self.root / 'identity'),
             '-', str(self.root / 'test.vdb'), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-        proc.stdin.write(f'{scheme}://abcd@127.0.0.1:0\n'.encode())
+        key = '0123456789abcdef0123456789abcdef'
+        proc.stdin.write(f'{scheme}://{key}@127.0.0.1:0\n'.encode())
         await proc.stdin.drain()
         proc.stdin.close()
 
@@ -40,8 +41,11 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             line = await asyncio.wait_for(proc.stdout.readline(), 10)
             if not line:
                 self.fail(b''.join(output).decode(errors='replace'))
+            self.assertNotIn(key.encode(), line)
             if b'Client url: ' in line:
                 url = line.split(b'Client url: ', 1)[1].decode().strip()
+                self.assertEqual(parse_url(url).auth_key, 'REDACTED')
+                url = url.replace('REDACTED', key, 1)
                 self.assertGreater(parse_url(url).port, 0)
                 return proc, url
             output.append(line)

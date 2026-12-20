@@ -11,7 +11,7 @@ endif()
 # Stage server sources only, never local keys, databases or environments.
 file(GLOB_RECURSE SERVER_MODULES CONFIGURE_DEPENDS RELATIVE "${PYTHON_DIR}"
      "${PYTHON_DIR}/veles/*.py")
-list(APPEND SERVER_MODULES srv.py requirements.txt)
+list(APPEND SERVER_MODULES srv.py requirements.txt veles/tests/proto/wire-v1.json)
 foreach(module IN LISTS SERVER_MODULES)
   get_filename_component(subdir "${module}" DIRECTORY)
   file(GENERATE OUTPUT "$<TARGET_FILE_DIR:main_exe>/python/${module}"

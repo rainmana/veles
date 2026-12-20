@@ -75,9 +75,24 @@ python -m unittest discover
 ```
 
 The integration tests use temporary directories and ephemeral loopback ports.
+For a standalone server the startup URL contains `REDACTED`. Supply the
+original key privately when connecting. The desktop handles this automatically.
 The C++ unit tests require GoogleTest and GoogleMock. Without them, CMake
 omits the C++ tests. The optional OpenGL tests also need a display, which
 can be a virtual display with Mesa software rendering.
+
+## Compatibility reference
+
+The Python and C++ suites share [protocol v1 examples](python/veles/tests/proto/wire-v1.json).
+Each `wire` field is one complete MessagePack value in hex. Numbers are
+decimal strings to preserve signed zero and integers larger than 64 bits.
+Bytes and 24-byte node IDs are hex. Binary data elements are unsigned integers
+with a bit width. Python checks the decoded types and values. Both runtimes
+check the precise encoded bytes. A future Rust codec can reuse the same file.
+
+The server tests also check that a TLS identity survives a restart, a wrong
+certificate pin fails and reads span the 64 KiB binary data pages in schema
+version 2. Use these as initial compatibility checks before porting the UI.
 
 ## Troubleshooting
 

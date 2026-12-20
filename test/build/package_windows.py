@@ -25,8 +25,8 @@ def package(build, prefix):
     # Qt loads the platform, image codecs and TLS provider at runtime.
     plugins = prefix / 'share/qt5/plugins'
     binaries = prefix / 'bin'
-    pending = [build / 'veles.exe', *binaries.glob('libssl-3*.dll'),
-               *binaries.glob('libcrypto-3*.dll')]
+    pending = [build / 'veles.exe', *binaries.glob('libssl-*.dll'),
+               *binaries.glob('libcrypto-*.dll')]
     for plugin in ['platforms/qwindows.dll', 'imageformats/qico.dll']:
         pending.append(plugins / plugin)
     # Follow PE imports within this toolchain only. Never ship system DLLs.

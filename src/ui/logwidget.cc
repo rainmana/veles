@@ -16,6 +16,7 @@
  */
 #include "ui/logwidget.h"
 
+#include <cstdio>
 #include <QFile>
 #include <QMutexLocker>
 
@@ -34,6 +35,10 @@ qint64 IODeviceProxy::readData(char* /*data*/, qint64 /*maxSize*/) { return 0; }
 
 qint64 IODeviceProxy::writeData(const char* data, qint64 maxSize) {
   QString message = QString::fromUtf8(data, maxSize);
+  if (qEnvironmentVariableIsSet("VELES_LOG_TO_STDERR")) {
+    std::fwrite(data, 1, static_cast<size_t>(maxSize), stderr);
+    std::fflush(stderr);
+  }
 
   {
     QMutexLocker locker(&mutex_);

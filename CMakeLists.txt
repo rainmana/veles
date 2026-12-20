@@ -370,6 +370,8 @@ if(BUILD_TESTING AND TARGET GTest::gmock)
   )
 
   target_link_libraries(run_test PRIVATE veles_base GTest::gmock)
+  target_compile_definitions(run_test PRIVATE
+      VELES_WIRE_V1_PATH="${PYTHON_DIR}/veles/tests/proto/wire-v1.json")
   add_test(NAME cpp_tests COMMAND run_test --gtest_output=xml:results.xml)
   option(VELES_TEST_OPENGL "Run Qt rendering tests with an OpenGL 3.3 display" OFF)
   if(VELES_TEST_OPENGL)

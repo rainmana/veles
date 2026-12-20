@@ -19,6 +19,7 @@
 #include <QAction>
 #include <QFileDialog>
 #include <QTimer>
+#include <QUrl>
 
 #include "ui/dialogs/connectiondialog.h"
 #include "ui/logwidget.h"
@@ -114,6 +115,7 @@ void ConnectionManager::locallyCreatedServerFinished(
   kill_locally_created_server_action_->setEnabled(false);
   server_process_->deleteLater();
   server_process_ = nullptr;
+  pending_server_url_.clear();
   is_server_process_running_ = false;
   if (restart_server_after_kill_) {
     restart_server_after_kill_ = false;
@@ -189,11 +191,11 @@ void ConnectionManager::startLocalServer() {
   }
 
   // Pass the URL over the child process pipe. It contains the auth key.
-  const auto url = QString("%1://%2@%3:%4")
-                       .arg(scheme)
-                       .arg(connection_dialog_->authenticationKey())
-                       .arg(connection_dialog_->serverHost())
-                       .arg(connection_dialog_->serverPort());
+  pending_server_url_ = QString("%1://%2@%3:%4")
+                            .arg(scheme)
+                            .arg(connection_dialog_->authenticationKey())
+                            .arg(connection_dialog_->serverHost())
+                            .arg(connection_dialog_->serverPort());
   QStringList arguments{server_file_name, "--cert-dir",
                         connection_dialog_->certificateDir(), "-",
                         connection_dialog_->databaseFile()};
@@ -220,7 +222,7 @@ void ConnectionManager::startLocalServer() {
 
   server_process_->start(python_interpreter_executable, arguments,
                          QIODevice::ReadWrite | QIODevice::Text);
-  server_process_->write(url.toUtf8() + '\n');
+  server_process_->write(pending_server_url_.toUtf8() + '\n');
   server_process_->closeWriteChannel();
 }
 
@@ -253,14 +255,33 @@ void ConnectionManager::serverProcessReadyRead() {
       LogWidget::output()->write(line);
       continue;
     }
-    if (network_client_->connectionStatus() ==
-        client::NetworkClient::ConnectionStatus::NotConnected) {
-      const auto url = line.mid(start + marker.size()).trimmed();
-      network_client_->connect(QString::fromUtf8(url),
-                               connection_dialog_->clientName(),
-                               veles::util::version::string, "Veles UI",
-                               "Veles UI", is_local_server_);
+    if (pending_server_url_.isEmpty() ||
+        network_client_->connectionStatus() !=
+            client::NetworkClient::ConnectionStatus::NotConnected) {
+      continue;
     }
+    // Only the bound port and certificate pin come from the child. Never
+    // send the key to a different host or accept a changed transport.
+    QUrl url(pending_server_url_);
+    const auto reply =
+        QUrl::fromEncoded(line.mid(start + marker.size()).trimmed());
+    if (!reply.isValid() || reply.scheme() != url.scheme() ||
+        reply.host() != url.host() || reply.port() <= 0 ||
+        (url.port() != 0 && url.port() != reply.port())) {
+      continue;
+    }
+    url.setPort(reply.port());
+    if (url.scheme() == client::SCHEME_SSL) {
+      const auto pin = reply.password().remove(':');
+      if (pin.size() != 64) {
+        continue;
+      }
+      url.setPassword(pin);
+    }
+    pending_server_url_.clear();
+    network_client_->connect(url.toString(), connection_dialog_->clientName(),
+                             veles::util::version::string, "Veles UI",
+                             "Veles UI", is_local_server_);
   }
 }
 
@@ -270,6 +291,7 @@ void ConnectionManager::serverProcessErrorOccurred(
 
   if (error == QProcess::FailedToStart) {
     is_server_process_running_ = false;
+    pending_server_url_.clear();
     server_process_->deleteLater();
     server_process_ = nullptr;
     out << "Failed to launch the server. Set VELES_PYTHON to a Python 3.11+ "

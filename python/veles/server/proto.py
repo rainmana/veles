@@ -721,7 +721,7 @@ async def create_unix_server(conn, key, path):
     auth = prepare_auth_key(key)
     server = await conn.loop.create_unix_server(
         lambda: ServerProto(conn, auth), path)
-    logger.info('Client url: veles+unix://%s@%s', key, path)
+    logger.info('Client url: veles+unix://REDACTED@%s', path)
     return server
 
 
@@ -729,7 +729,7 @@ async def create_tcp_server(conn, key, ip, port):
     auth = prepare_auth_key(key)
     server = await conn.loop.create_server(
         lambda: ServerProto(conn, auth), ip, port)
-    logger.info('Client url: veles://%s@%s:%s', key, ip,
+    logger.info('Client url: veles://REDACTED@%s:%s', ip,
                 server.sockets[0].getsockname()[1])
     return server
 
@@ -752,6 +752,6 @@ async def create_ssl_server(conn, key, ip, port, cert_dir):
     auth = prepare_auth_key(key)
     server = await conn.loop.create_server(
         lambda: ServerProto(conn, auth), ip, port, ssl=sc)
-    logger.info('Client url: veles+ssl://%s:%s@%s:%s',
-                key, fingerprint, ip, server.sockets[0].getsockname()[1])
+    logger.info('Client url: veles+ssl://REDACTED:%s@%s:%s',
+                fingerprint, ip, server.sockets[0].getsockname()[1])
     return server

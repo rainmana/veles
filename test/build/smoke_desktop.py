@@ -17,7 +17,8 @@ def smoke_test(executable):
         content = bytes(range(256)) * 257
         sample.write_bytes(content)
         env = dict(os.environ, XDG_CONFIG_HOME=folder, XDG_DATA_HOME=folder,
-                   XDG_CACHE_HOME=folder, VELES_PYTHON=sys.executable)
+                   XDG_CACHE_HOME=folder, VELES_PYTHON=sys.executable,
+                   VELES_LOG_TO_STDERR='1')
         windows = sys.platform == 'win32'
         data_dir = root
         if windows:
@@ -35,7 +36,7 @@ def smoke_test(executable):
                             'import sqlite3, ssl, msgpack, veles.server.proto; '
                             'from cryptography import x509; print(ssl.OPENSSL_VERSION)'],
                            env=env, cwd=root, check=True, timeout=15)
-        proc = subprocess.Popen([executable, sample], env=env,
+        proc = subprocess.Popen([executable, sample], env=env, stdin=subprocess.DEVNULL,
                                 start_new_session=not windows, cwd=root)
         try:
             deadline = time.monotonic() + 30
