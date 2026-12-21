@@ -13,7 +13,8 @@ with tarfile.open(qt_source) as archive:
         path = Path(entry.name)
         if not entry.isfile() or '..' in path.parts or path.is_absolute():
             continue
-        if not ('LICENSE' in path.name or path.name.startswith('COPYING')):
+        if not ('LICENSE' in path.name or path.name.startswith('COPYING')
+                or path.name == 'FTL.TXT'):
             continue
         if len(path.parts) > 2 and path.parts[1] != 'src':
             continue
@@ -28,7 +29,9 @@ for package in ('qt@5', 'zlib', 'md4c', 'libpng', 'freetype', 'brotli',
         continue
     dest = licenses / 'homebrew' / package / keg.name
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(keg / '.brew' / (package + '.rb'), dest)
+    recipe = keg / '.brew' / (package + '.rb')
+    if recipe.is_file():
+        shutil.copy2(recipe, dest)
     for file in keg.iterdir():
         if file.is_file() and file.name.upper().startswith(('LICENSE', 'COPYING', 'NOTICE', 'FTL')):
             shutil.copy2(file, dest)

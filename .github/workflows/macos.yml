@@ -36,8 +36,17 @@ jobs:
           if [[ "$(uname -m)" == x86_64 ]]; then
             # The Intel image already has the other Qt dependencies. Homebrew
             # otherwise tries to rebuild the toolchain from source.
-            brew install --ignore-dependencies md4c zlib
-            brew install --ignore-dependencies qt@5 googletest
+            brew install --ignore-dependencies qt@5 googletest zlib
+            # Homebrew no longer bottles MD4C for Intel. Build it with the
+            # runner's CMake at the location referenced by QtGui.
+            curl -fsSL --retry 3 -o md4c.tar.gz https://github.com/mity/md4c/archive/refs/tags/v0.6.0.tar.gz
+            echo '4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70  md4c.tar.gz' | shasum -a 256 -c -
+            tar -xzf md4c.tar.gz
+            cmake -S md4c-0.6.0 -B md4c-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build md4c-build
+            cmake --install md4c-build --prefix "$RUNNER_TEMP/md4c-0.6.0"
+            cp md4c-0.6.0/LICENSE.md "$RUNNER_TEMP/md4c-0.6.0/"
+            ln -s "$RUNNER_TEMP/md4c-0.6.0" "$(brew --prefix)/opt/md4c"
           else
             brew install qt@5 zlib googletest ninja
           fi

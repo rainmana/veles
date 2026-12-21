@@ -39,12 +39,16 @@ app="$PWD/build/stage/veles.app"
 for plugin in platforms/libqcocoa.dylib styles/libqmacstyle.dylib imageformats/libqico.dylib; do
   mkdir -p "$app/Contents/PlugIns/${plugin%/*}"
   cp "$qt/plugins/$plugin" "$app/Contents/PlugIns/$plugin"
+  install_name_tool -id "@executable_path/../PlugIns/$plugin" "$app/Contents/PlugIns/$plugin"
 done
 "$qt/bin/macdeployqt" "$app" -no-strip -no-plugins
-# Qt 5's deployment tool skips dependencies relative to @loader_path.
+# macdeployqt misses the Brotli decoder's private @rpath dependency.
 frameworks="$app/Contents/Frameworks"
 if [[ -f "$frameworks/libbrotlidec.1.dylib" && ! -f "$frameworks/libbrotlicommon.1.dylib" ]]; then
   cp "$(brew --prefix brotli)/lib/libbrotlicommon.1.dylib" "$frameworks/"
+  install_name_tool -id @loader_path/libbrotlicommon.1.dylib "$frameworks/libbrotlicommon.1.dylib"
+  install_name_tool -change @rpath/libbrotlicommon.1.dylib @loader_path/libbrotlicommon.1.dylib \
+    "$frameworks/libbrotlidec.1.dylib"
 fi
 resources="$app/Contents/Resources"
 printf '[Paths]\nPlugins = PlugIns\n' > "$resources/qt.conf"
@@ -60,9 +64,8 @@ cp build/deps/msgpack-cxx-8.0.0/LICENSE_1_0.txt "$resources/licenses/msgpack-cxx
 "$py" test/build/macos_notices.py "$resources" "$(brew --prefix)" build/deps/qtbase.tar.xz
 find "$app/Contents/Frameworks" -maxdepth 1 -print
 # Reject accidental references to build-machine libraries.
-find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' -o -name 'Qt*' \
+find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/Versions/5/Qt*' \
     -o -name veles -o -name python3 \) -print0 | xargs -0 otool -L > build/linkage.txt
-cat build/linkage.txt
 if grep -E '^[[:space:]]+/(opt/|usr/local/|Users/|private/)' build/linkage.txt; then
   echo "Dependency outside the app and macOS SDK" >&2
   exit 1
