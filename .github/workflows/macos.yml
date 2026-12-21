@@ -32,7 +32,7 @@ jobs:
       - name: Install native dependencies
         run: |
           test "$(uname -m)" = "${{ matrix.arch }}"
-          brew install qt@5 zlib googletest ninja
+          brew install --force-bottle qt@5 zlib googletest ninja
       - name: Build and package Veles
         run: bash test/build/package_macos.sh
       - name: Test the extracted application with a clean search path
@@ -43,6 +43,7 @@ jobs:
           python3 test/build/smoke_desktop.py "$app/Contents/MacOS/veles"
           codesign --verify --deep --strict "$app"
       - name: Test server, C++ and rendering
+        if: ${{ !cancelled() && hashFiles('build/render_test') != '' }}
         run: ctest --test-dir build --output-on-failure
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -214,6 +214,7 @@ void ConnectionManager::startLocalServer() {
     if (QFileInfo(embedded).isExecutable()) {
       python_interpreter_executable = embedded;
       // Keep the signed bundle read-only and ignore external Python packages.
+      arguments.prepend("-u");
       arguments.prepend("-B");
       arguments.prepend("-s");
       arguments.prepend("-E");
