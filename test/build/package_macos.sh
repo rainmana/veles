@@ -59,6 +59,17 @@ if [[ -f "$frameworks/libbrotlidec.1.dylib" && ! -f "$frameworks/libbrotlicommon
   install_name_tool -change @rpath/libbrotlicommon.1.dylib @loader_path/libbrotlicommon.1.dylib \
     "$frameworks/libbrotlidec.1.dylib"
 fi
+# The Intel Qt bottle links MD4C by its Homebrew path. A locally built
+# MD4C uses an @rpath ID, so macdeployqt copies it but can miss that link.
+if [[ $arch == x86_64 ]]; then
+  md4c=libmd4c.0.dylib
+  install_name_tool -id "@executable_path/../Frameworks/$md4c" "$frameworks/$md4c"
+  for module in "$frameworks"/Qt*.framework; do
+    name="$(basename "$module" .framework)"
+    install_name_tool -change "/usr/local/opt/md4c/lib/$md4c" \
+      "@executable_path/../Frameworks/$md4c" "$module/Versions/5/$name"
+  done
+fi
 resources="$app/Contents/Resources"
 printf '[Paths]\nPlugins = PlugIns\n' > "$resources/qt.conf"
 runtime="$resources/python"
