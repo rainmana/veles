@@ -1,0 +1,25 @@
+Veles for macOS
+
+See LICENSE-2.0 and NOTICE for Veles. Third-party components retain their
+own licenses. This build uses Qt 5.15.19 Core, Gui, Widgets, Network and
+plugins under the GNU Lesser General Public License version 3. See
+licenses/qtbase/LICENSE.LGPL3 and LICENSE.GPL3. The Qt Base source is at
+https://download.qt.io/archive/qt/5.15/5.15.19/submodules/qtbase-everywhere-opensource-src-5.15.19.tar.xz
+SHA-256 51e91c73abacab81e64efd01bf95794e79c0e605ad80947a024769f0dd620a32
+
+The Homebrew build recipes, including the Qt patch, and dependency notices
+are under licenses/homebrew. Qt and its dependent libraries are dynamically
+linked. Deployment changes their library paths and applies ad hoc signatures.
+You may replace these libraries and reverse engineer Veles to debug changes
+to them. With Veles closed, substitute compatible builds in Contents/Frameworks
+and Contents/PlugIns, keeping the same names and relative paths. Re-sign
+your modified copy with codesign --force --deep --sign - /path/to/veles.app.
+No developer account or signing key is needed to use your own builds.
+
+This software is based in part on the work of the FreeType Team
+(https://freetype.org/). The MessagePack C++ headers are distributed under
+the Boost Software License in licenses/msgpack-cxx.txt.
+
+CPython comes from https://github.com/astral-sh/python-build-standalone/releases/tag/20261215
+See licenses/python and python/lib/python3.14/LICENSE.txt. Additional Python
+package notices are in python/lib/python3.14/site-packages/*.dist-info.
