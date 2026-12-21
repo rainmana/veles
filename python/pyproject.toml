@@ -7,6 +7,10 @@ name = "veles"
 version = "2018.5.0.post1"
 description = "Veles binary analysis server and protocol library"
 requires-python = ">=3.11"
+authors = [{name = "CodiSec and the Veles contributors"}]
+maintainers = [{name = "Alec Akin (rainmana)"}]
+license = "Apache-2.0"
+license-files = ["LICENSE-2.0", "NOTICE"]
 dynamic = ["dependencies"]
 
 [tool.setuptools.dynamic]

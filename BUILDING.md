@@ -1,10 +1,30 @@
 # Build and test Veles
 
+These instructions cover [rainmana’s patched fork](README.md).
 Run these commands at the repository root. The desktop needs CMake 3.22+,
 a C++17 compiler, Qt 5.15 (Widgets and Network with TLS), zlib 1.2.13+,
 MessagePack C++ headers and Python 3.11+. The Python interpreter generates
 the C++ protocol types at build time and runs the local server at launch.
 Keep the virtual environment active for both steps.
+
+## Ubuntu binary
+
+For the [pinned x86-64 build](README.md#try-it), run these commands from the
+download folder on Ubuntu 24.04. Keep the extracted directory together.
+
+```sh
+sudo apt-get update
+sudo apt-get install python3-venv libqt5widgets5t64 libqt5network5t64 libgl1 libgl1-mesa-dri
+tar -xzf Veles-Ubuntu-24.04-x86_64.tar.gz
+cd Veles-Ubuntu-24.04-x86_64
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r share/veles-server/requirements.txt
+./bin/veles
+```
+
+For later launches, activate the same virtual environment or set
+`VELES_PYTHON` to its absolute Python path.
 
 ## Ubuntu 24.04
 
@@ -66,7 +86,13 @@ Windows runner with the build tools removed from the application search path.
 ## Server and tests
 
 On Windows, macOS or Linux, select a Python 3.11+ virtual environment.
-Run these commands from the repository root to test the server separately.
+These instructions cover [rainmana’s patched fork](README.md).
+If you downloaded [Veles-Server.zip](README.md#try-it), extract it, enter
+the `Veles-Server` directory and run `python -m pip install .` followed by
+`python srv.py --help` to see the connection and database options.
+Run `python -m unittest discover` there to check your installation.
+
+From a full source checkout, run these commands at the repository root.
 
 ```sh
 python -m pip install ./python

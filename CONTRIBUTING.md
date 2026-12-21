@@ -14,14 +14,14 @@ and create an issue on GitHub.
 
 ## Submitting changes
 
-### Formal requirement
+### Contributions to rainmana’s fork
 
-You **NEED** to have a signed CLA sent to CodiLime before your code can be
-merged. You can download one from [Contributor License
-Agreement](https://www.codisec.com/cla). Sign it and then send a scan of it to
-contact@codisec.com. You can open a pull request and have it reviewed while we
-process your CLA.
- 
+Please submit changes to [rainmana/veles](https://github.com/rainmana/veles)
+under the [Apache License, Version 2.0](LICENSE-2.0). Keep existing credits
+and mark each upstream file you modify. The
+[original contributor agreement](https://github.com/codilime/veles/blob/e65de5a7c268129acffcdb03034efd8d256d025c/CONTRIBUTING.md)
+was for submissions to CodiLime. This fork does not require that agreement.
+
 ### Style
 We are trying to stick as close as possible to [Google C++ Style Guide].
 Refer to this document whenever in doubt.

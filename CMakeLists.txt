@@ -1,3 +1,4 @@
+# Modified by Alec Akin (rainmana) for the Veles fork.
 cmake_minimum_required(VERSION 3.22)
 project(VELES LANGUAGES C CXX)
 
@@ -519,9 +520,19 @@ endif()
 
 # Post-build packaging
 
+if(APPLE)
+  set(VELES_DOC_DIR "veles.app/Contents/Resources")
+elseif(WIN32)
+  set(VELES_DOC_DIR "${WINDOWS_APPLICATION_OUT_DIRECTORY}")
+else()
+  set(VELES_DOC_DIR "share/doc/veles")
+endif()
+install(FILES LICENSE-2.0 python/NOTICE DESTINATION "${VELES_DOC_DIR}" COMPONENT application)
+install(FILES LICENSE-2.0 python/NOTICE DESTINATION "${SERVER_DESTINATION}" COMPONENT server)
+
 # Unix paths
 if(CMAKE_HOST_UNIX AND NOT CMAKE_HOST_APPLE)
-  set(CPACK_PACKAGE_CONTACT "contact@veles.io")
+  set(CPACK_PACKAGE_CONTACT "Alec Akin <66031080+rainmana@users.noreply.github.com>")
   set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
   set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.11), python3-cryptography, python3-msgpack, python3-six")
@@ -552,8 +563,8 @@ if(WIN32)
   set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "Codisec")
   set(CPACK_PACKAGE_INSTALL_DIRECTORY "Veles")
   set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-  set(CPACK_NSIS_URL_INFO_ABOUT "https://veles.io")
-  set(CPACK_NSIS_CONTACT "contact@veles.io")
+  set(CPACK_NSIS_URL_INFO_ABOUT "https://github.com/rainmana/veles")
+  set(CPACK_NSIS_CONTACT "Alec Akin <66031080+rainmana@users.noreply.github.com>")
   set(CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/resources/install/license.txt")
   set(CPACK_PACKAGE_EXECUTABLES "veles" "VELES")
   set(CPACK_CREATE_DESKTOP_LINKS "veles")
@@ -585,7 +596,7 @@ set(CPACK_COMPONENT_SERVER_DISPLAY_NAME "Veles server")
 set(CPACK_COMPONENT_APPLICATION_REQUIRED ON)
 
 # Few common CPack settings
-set(CPACK_PACKAGE_VENDOR "Codilime")
+set(CPACK_PACKAGE_VENDOR "rainmana")
 set(CPACK_PACKAGE_NAME "veles")
 string(TIMESTAMP VERSION "%Y.%m")
 set(CPACK_PACKAGE_VERSION "${VERSION}")

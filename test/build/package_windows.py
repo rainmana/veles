@@ -20,7 +20,10 @@ def package(build, prefix):
     dest.mkdir()
     shutil.copytree(build / 'python', dest / 'python')
     shutil.copy2('LICENSE-2.0', dest)
+    shutil.copy2('python/NOTICE', dest)
+    shutil.copy2('resources/install/windows-libraries.txt', dest)
     shutil.copytree(prefix / 'share/licenses', dest / 'licenses/msys2')
+    shutil.copy2('resources/install/icu-LICENSE.txt', dest / 'licenses')
     (dest / 'qt.conf').write_text('[Paths]\nPrefix=.\nPlugins=.\n')
     # Qt loads the platform, image codecs and TLS provider at runtime.
     plugins = prefix / 'share/qt5/plugins'

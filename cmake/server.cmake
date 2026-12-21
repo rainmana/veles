@@ -1,3 +1,4 @@
+# Modified by Alec Akin (rainmana) for the Veles fork.
 # Keep the same source layout during development and after installation.
 # Python dependencies belong to the selected interpreter, never a CMake download.
 if(WIN32)

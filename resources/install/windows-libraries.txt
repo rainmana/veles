@@ -1,0 +1,31 @@
+Veles for Windows — third-party software
+
+The Veles license in LICENSE-2.0 covers Veles and this fork's patches.
+The bundled components retain their own terms. See licenses/msys2 for
+MSYS2 notices, runtime/LICENSE.txt for CPython and the *.dist-info folders
+under runtime for the Python dependencies. The package inventories record
+the build environment and Python versions. Some build tools are not shipped.
+
+Veles uses Qt 5 Core, Gui, Network, Widgets and plugins under the GNU LGPL
+version 3. See licenses/msys2/qt5-base/LICENSE.LGPL3 and LICENSE.GPL3.
+The bundle also uses GLib, GNU libiconv and gettext's libintl under the GNU
+LGPL version 2.1 or later. See licenses/msys2/glib2/COPYING,
+licenses/msys2/libiconv/COPYING.LIB and
+licenses/msys2/gettext-runtime/intl/COPYING.LIB.
+
+You may modify or replace these shared libraries and reverse engineer the
+application to debug your modifications. Close Veles and replace the DLLs
+and plugins in the extracted folder with interface-compatible x64 builds.
+Keep the folder layout and DLL names. No signing key is required.
+
+For the pinned v2018.5.0.post1 build, the matching MSYS2 source archives,
+including packaging scripts and patches, are available alongside the ZIP at
+https://github.com/rainmana/veles/releases/tag/v2018.5.0.post1
+Look for the mingw-w64-qt5-base, mingw-w64-glib2, mingw-w64-libiconv and
+mingw-w64-gettext .src.tar.zst files. MSYS2 also hosts source packages at
+https://repo.msys2.org/mingw/sources/
+
+This software is based in part on the work of the FreeType Team
+(https://freetype.org/). See licenses/msys2/freetype/FTL.TXT.
+Graphite2 is used under the MIT option in licenses/msys2/graphite2/LICENSE.
+See licenses/icu-LICENSE.txt for ICU and its data.
