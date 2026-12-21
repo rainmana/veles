@@ -1,7 +1,7 @@
 name: macOS desktop
 on:
   push:
-    branches: [master, build/macos-desktop]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -60,7 +60,7 @@ jobs:
           ditto -x -k build/Veles-macOS-*.zip "$RUNNER_TEMP/Release test"
           app="$RUNNER_TEMP/Release test/veles.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          QT_DEBUG_PLUGINS=1 python3 test/build/smoke_desktop.py "$app/Contents/MacOS/veles"
+          python3 test/build/smoke_desktop.py "$app/Contents/MacOS/veles"
           codesign --verify --deep --strict "$app"
       - name: Test server, C++ and rendering
         if: ${{ !cancelled() && hashFiles('build/render_test') != '' }}

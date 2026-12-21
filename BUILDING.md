@@ -83,6 +83,57 @@ embeddable distribution and binary wheels. It expects a fresh
 The [workflow](.github/workflows/build.yml) runs an import test on a clean
 Windows runner with the build tools removed from the application search path.
 
+## macOS
+
+### Run the prebuilt app
+
+1. In **Apple menu → About This Mac**, look for **Chip** (Apple silicon) or
+   **Processor** (Intel). Download the matching [ZIP](README.md#try-it).
+   Both builds were tested on macOS 15.8.3.
+2. In Terminal, run `cd ~/Downloads`, then `shasum -a 256 Veles-macOS-*.zip`.
+   Compare the result with [SHA256SUMS](https://github.com/rainmana/veles/releases/download/v2018.5.0.post1/SHA256SUMS).
+3. Double-click the ZIP, move `veles.app` to Applications and open it.
+   Qt and Python are bundled. No Homebrew or separate Python installation
+   is required.
+
+The app is ad hoc signed and has no Apple Developer ID or notarization.
+If Gatekeeper blocks it, verify the download and follow
+[Apple’s instructions for opening an app from an unidentified developer](https://support.apple.com/en-us/102445)
+only if you trust the source. Keep system security protections enabled.
+
+Veles stores the default database and TLS identity under
+`~/Library/Application Support/CodiSec/Veles`. Back up that folder before
+upgrading. An existing profile or `VELES_PYTHON` override can select an
+external server or interpreter.
+
+### Build and test locally
+
+The Mac packages were added after the pinned release. Use the
+[macOS build source](https://github.com/rainmana/veles/tree/5343aa22ad27af910fe34d90eae4e21a88d87d3e)
+for these commands. Install Xcode Command Line Tools and Homebrew first.
+Intel builds also need Rust and OpenSSL 3 because the current Python
+`cryptography` package only provides prebuilt Mac wheels for Apple silicon.
+Homebrew has ended Intel support. The [Intel CI steps](.github/workflows/macos.yml)
+use the libraries on the macOS 15 runner and build MD4C from source.
+
+From the root of a clean checkout with no existing `build` directory, run
+
+```sh
+brew install cmake ninja qt@5 googletest zlib zstd
+if [ "$(uname -m)" = x86_64 ]; then
+  brew install rust openssl@3
+fi
+bash test/build/package_macos.sh
+ctest --test-dir build --output-on-failure
+open build/stage/veles.app
+```
+
+The script downloads checksum-verified CPython, MessagePack C++ headers
+and the Qt Base sources for license notices. It builds for the current CPU
+and creates an ad hoc signed ZIP in `build/`. The
+[macOS workflow](.github/workflows/macos.yml) also tests the extracted app
+on fresh GitHub-hosted runners so the file import cannot affect your profile.
+
 ## Server and tests
 
 On Windows, macOS or Linux, select a Python 3.11+ virtual environment.
