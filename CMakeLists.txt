@@ -134,6 +134,7 @@ if(WIN32)
 endif()
 
 if(APPLE)
+  set(GUI_TYPE MACOSX_BUNDLE)
   set(ICONS ${CMAKE_SOURCE_DIR}/resources/icons/veles.icns)
   set(MACOSX_BUNDLE_ICON_FILE veles.icns)
   set_source_files_properties(${ICONS} PROPERTIES
@@ -573,20 +574,13 @@ endif()
 
 # Apple
 if(APPLE)
-  set(CPACK_INSTALL_PREFIX "/Applications")
-  set(CMAKE_MACOSX_RPATH on)
-  # Finding MacDeployQt
-  find_program(MACDEPLOYQT_EXECUTABLE
-      macdeployqt
-      ENV QT
-      PATH_SUFFIXES "5.7/clang_64/bin"
-  )
-  add_custom_command(TARGET main_exe POST_BUILD
-      COMMENT "Ensuring Qt dependencies"
-      COMMAND ${MACDEPLOYQT_EXECUTABLE} ARGS ${CMAKE_CURRENT_BINARY_DIR}/\${CONFIGURATION}/$<TARGET_PROPERTY:main_exe,OUTPUT_NAME>.app ${MACDEPLOYQT_ARGS}
-  )
-  set_target_properties(main_exe PROPERTIES MACOSX_BUNDLE TRUE)
-  set_target_properties(main_exe PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/resources/MacOSXBundleInfo.plist.in)
+  set_target_properties(main_exe PROPERTIES
+      MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/resources/MacOSXBundleInfo.plist.in"
+      MACOSX_BUNDLE_BUNDLE_NAME Veles
+      MACOSX_BUNDLE_GUI_IDENTIFIER com.github.rainmana.veles
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "2018.5.0"
+      MACOSX_BUNDLE_BUNDLE_VERSION "2018.5.1"
+      MACOSX_BUNDLE_COPYRIGHT "Copyright 2016-2018 CodiLime. Modified by Alec Akin.")
   install(TARGETS main_exe BUNDLE DESTINATION "./" COMPONENT "application")
   set(CPACK_PACKAGE_EXECUTABLES "veles.app" "VELES")
 endif()

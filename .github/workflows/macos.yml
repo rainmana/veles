@@ -1,0 +1,52 @@
+name: macOS desktop
+on:
+  push:
+    branches: [master, build/macos-desktop]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          brew install qt@5 zlib googletest ninja
+      - name: Build and package Veles
+        run: bash test/build/package_macos.sh
+      - name: Test the extracted application with a clean search path
+        run: |
+          ditto -x -k build/Veles-macOS-*.zip "$RUNNER_TEMP/Release test"
+          app="$RUNNER_TEMP/Release test/veles.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          python3 test/build/smoke_desktop.py "$app/Contents/MacOS/veles"
+          codesign --verify --deep --strict "$app"
+      - name: Test server, C++ and rendering
+        run: ctest --test-dir build --output-on-failure
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Veles-macOS-${{ matrix.arch }}
+          path: build/Veles-macOS-*.zip
+          if-no-files-found: error
+          retention-days: 14

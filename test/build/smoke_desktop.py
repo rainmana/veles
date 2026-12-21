@@ -32,6 +32,14 @@ def smoke_test(executable):
                    VELES_LOG_TO_STDERR='1')
         windows = sys.platform == 'win32'
         data_dir = root
+        if sys.platform == 'darwin':
+            data_dir = Path.home() / 'Library/Application Support/CodiSec/Veles'
+            if env.get('RUNNER_ENVIRONMENT') != 'github-hosted' or data_dir.exists():
+                raise RuntimeError('macOS smoke test requires a fresh hosted runner')
+            for name in ('VELES_PYTHON', 'QT_PLUGIN_PATH', 'PYTHONHOME', 'PYTHONPATH',
+                         'DYLD_FRAMEWORK_PATH', 'DYLD_LIBRARY_PATH'):
+                env.pop(name, None)
+            env['PATH'] = '/usr/bin:/bin:/usr/sbin:/sbin'
         if windows:
             # Qt uses native settings and AppLocalDataLocation on Windows.
             data_dir = Path(env['LOCALAPPDATA']) / 'CodiSec' / 'Veles'

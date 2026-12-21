@@ -208,6 +208,18 @@ void ConnectionManager::startLocalServer() {
     python_interpreter_executable = QFileInfo(embedded).isFile()
                                         ? embedded
                                         : QStringLiteral("python.exe");
+#elif defined(Q_OS_MAC)
+    const auto embedded =
+        qApp->applicationDirPath() + "/../Resources/python/bin/python3";
+    if (QFileInfo(embedded).isExecutable()) {
+      python_interpreter_executable = embedded;
+      // Keep the signed bundle read-only and ignore external Python packages.
+      arguments.prepend("-B");
+      arguments.prepend("-s");
+      arguments.prepend("-E");
+    } else {
+      python_interpreter_executable = "python3";
+    }
 #else
     python_interpreter_executable = "python3";
 #endif
