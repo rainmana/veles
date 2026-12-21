@@ -23,7 +23,7 @@ with tarfile.open(qt_source) as archive:
         target.write_bytes(archive.extractfile(entry).read())
 
 for package in ('qt@5', 'zlib', 'md4c', 'libpng', 'freetype', 'brotli',
-                'pcre2', 'zstd', 'glib', 'gettext'):
+                'pcre2', 'zstd', 'glib', 'gettext', 'openssl@3'):
     keg = (prefix / 'opt' / package).resolve()
     if not keg.is_dir():
         continue

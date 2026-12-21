@@ -23,8 +23,17 @@ tar -xzf msgpack.tar.gz
 curl -fsSL --retry 3 -o qtbase.tar.xz \
   https://download.qt.io/archive/qt/5.15/5.15.19/submodules/qtbase-everywhere-opensource-src-5.15.19.tar.xz
 echo '51e91c73abacab81e64efd01bf95794e79c0e605ad80947a024769f0dd620a32  qtbase.tar.xz' | shasum -a 256 -c -
+curl -fsSL --retry 3 -o hardcoded-paths.diff \
+  https://raw.githubusercontent.com/Homebrew/homebrew-core/1cf441a09f572566b1b7c4695a4d169d1177248a/Patches/glib/hardcoded-paths.diff
+echo 'd846efd0bf62918350da94f850db33b0f8727fece9bfaf8164566e3094e80c97  hardcoded-paths.diff' | shasum -a 256 -c -
 cd ../..
 py="$PWD/build/deps/python/install/bin/python3"
+# Current cryptography releases no longer publish Intel Mac wheels.
+# Link the Intel extension statically so the app does not depend on Homebrew.
+if [[ $arch == x86_64 ]]; then
+  OPENSSL_DIR="$(brew --prefix openssl@3)" OPENSSL_STATIC=1 \
+    "$py" -m pip install --no-compile --no-binary=cryptography 'cryptography==51.0.1'
+fi
 "$py" -m pip install --only-binary=:all: --no-compile -r python/requirements.txt
 qt="$(brew --prefix qt@5)"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -62,6 +71,7 @@ rsync -a --exclude __pycache__ --exclude '*.a' --exclude 'config-3.14-*' \
 ditto build/deps/python/licenses "$resources/licenses/python"
 cp build/deps/msgpack-cxx-8.0.0/LICENSE_1_0.txt "$resources/licenses/msgpack-cxx.txt"
 "$py" test/build/macos_notices.py "$resources" "$(brew --prefix)" build/deps/qtbase.tar.xz
+cp build/deps/hardcoded-paths.diff "$resources/licenses/homebrew/glib/"
 find "$app/Contents/Frameworks" -maxdepth 1 -print
 # Reject accidental references to build-machine libraries.
 find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/Versions/5/Qt*' \

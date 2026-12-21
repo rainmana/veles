@@ -36,6 +36,9 @@ jobs:
           if [[ "$(uname -m)" == x86_64 ]]; then
             # The Intel image already has the other Qt dependencies. Homebrew
             # otherwise tries to rebuild the toolchain from source.
+            if [[ ! -f "$(brew --prefix openssl@3)/lib/libcrypto.a" ]]; then
+              brew install --ignore-dependencies openssl@3
+            fi
             brew install --ignore-dependencies qt@5 googletest zlib
             # Homebrew no longer bottles MD4C for Intel. Build it with the
             # runner's CMake at the location referenced by QtGui.
